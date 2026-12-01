@@ -1,0 +1,8 @@
+#!/bin/sh
+# Resolve db/schema.rb version conflicts in this checkout with bin/schema-merge.
+# .gitattributes routes db/schema.rb to this driver; without this setup, git
+# merges the file as usual.
+set -e
+
+git config merge.railsschema.name "db/schema.rb version merge"
+git config merge.railsschema.driver "bin/schema-merge %O %A %B %L %P"

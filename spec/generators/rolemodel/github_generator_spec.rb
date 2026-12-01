@@ -26,6 +26,30 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
     end
   end
 
+  describe 'provided the --primary-branch option' do
+    let(:command_options) { ['--primary-branch', 'master'] }
+
+    it 'rebuilds staging from that branch' do
+      assert_file '.github/workflows/maintain-staging.yml' do |content|
+        expect(content).to include('primary-branch: master')
+      end
+    end
+  end
+
+  it 'creates the staging branch workflow' do
+    assert_file '.github/workflows/maintain-staging.yml' do |content|
+      expect(content).to include('RoleModel/actions/staging-auto-merge@v5')
+      expect(content).to include('primary-branch: main')
+      expect(content).to include('run: bin/setup-schema-merge')
+    end
+  end
+
+  it 'installs the db/schema.rb merge driver' do
+    expect(File.executable?(File.join(destination_root, 'bin/schema-merge'))).to be true
+    expect(File.executable?(File.join(destination_root, 'bin/setup-schema-merge'))).to be true
+    assert_file '.gitattributes', %r{^db/schema\.rb merge=railsschema$}
+  end
+
   it 'creates github pull request template' do
     assert_file '.github/pull_request_template.md' do |content|
       expect(content).not_to include('Update version number in `lib/rolemodel/version.rb`')
