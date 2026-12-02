@@ -7,7 +7,7 @@ It doesn't need to be run first, but the parallel_tests generator must be run in
 ## What you get
 
 - CI workflow
-  - A sensible default `ci.yml` to get you started with Github Actions. This will run linters, model tests, and system tests.
+  - A `ci.yml` that calls RoleModel/actions' reusable [`rails-ci.yml`](https://github.com/RoleModel/actions#rails-ci-reusable-workflow) workflow: RuboCop, ESLint, bundler-audit, Brakeman, and the full RSpec suite in parallel. Pass `--no-playwright` to run system tests in Chrome instead of Playwright.
   - Along with the `ci.yml`, your `database.yml` will be modified to be able to be run in GHA.
 - Deploy workflows
   - `deploy-staging.yml` deploys to Heroku on every push to `main` (or manually); `deploy-production.yml` deploys manually via `workflow_dispatch`.

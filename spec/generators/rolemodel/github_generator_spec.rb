@@ -19,9 +19,9 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
   describe 'provided the --no-playwright option' do
     let(:command_options) { ['--no-playwright'] }
 
-    it 'sets webdriver to selenium in ci.yml' do
+    it 'leaves Playwright out of ci.yml' do
       assert_file '.github/workflows/ci.yml' do |content|
-        expect(content).to include('web-driver: selenium')
+        expect(content).not_to include('playwright')
       end
     end
   end
@@ -34,9 +34,8 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
 
   it 'creates ci.yml and updates the database.yml' do
     assert_file '.github/workflows/ci.yml' do |content|
-      expect(content).to include('Linting & Ruby Non-System Tests')
-      expect(content).to include('RoleModel/actions/linting-and-non-system-tests@v5')
-      expect(content).to include('web-driver: playwright')
+      expect(content).to include('uses: RoleModel/actions/.github/workflows/rails-ci.yml@v5')
+      expect(content).to include('playwright: true')
     end
 
     assert_file 'config/database.yml' do |content|

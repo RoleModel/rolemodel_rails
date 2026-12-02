@@ -6,15 +6,11 @@ module Rolemodel
     source_root File.expand_path('templates', __dir__)
 
     class_option :playwright, type: :boolean, default: true,
-                 desc: 'Request Playwright Setup in CI workflow for system tests?'
+                 desc: 'Install Playwright in CI for system tests? (otherwise Chrome)'
 
     def set_rm_actions_version
       tags = `git ls-remote --tags #{GITHUB_ACTIONS_REPO}` rescue 'refs/tags/v3'
       @rm_actions_version = tags.scan(%r{refs/tags/v(\d+)\s*$}).flatten.max_by(&:to_i)
-    end
-
-    def set_webdriver
-      @webdriver = options.playwright? ? 'playwright' : 'selenium'
     end
 
     def install_github_config
