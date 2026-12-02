@@ -39,6 +39,9 @@ Layout/FirstArrayElementIndentation:
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent
 
+Layout/LineLength:
+  Enabled: false
+
 Lint/UnusedMethodArgument:
   Severity: refactor
   AutoCorrect: false
@@ -69,12 +72,6 @@ Style/EachWithObject:
 
 Style/Documentation:
   Enabled: false
-
-Style/ItBlockParameter:
-  EnforcedStyle: always
-
-Style/EndlessMethod:
-  EnforcedStyle: require_single_line
 
 Style/TrailingCommaInArrayLiteral:
   EnforcedStyleForMultiline: consistent_comma
