@@ -1,0 +1,10 @@
+Description:
+  Adds AGENTS.md and RoleModel's starting conventions for a new app
+
+  Writes AGENTS.md (with CLAUDE.md pointing at it), docs/CONVENTIONS.md and
+  the convention files it indexes, and Copilot instructions that point at
+  them. It also installs the surface_conventions hook from RoleModel/skills,
+  which shows Claude Code the conventions that apply to each file it edits.
+
+Example:
+  rails generate rolemodel:agent_docs

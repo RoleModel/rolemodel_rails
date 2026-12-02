@@ -31,6 +31,7 @@ app you can push straight to Heroku right after generation.
   - [GitHub](../github) — standard GitHub configuration
   - [Readme](../readme) — standard project README
   - [Linters](../linters) — Rubocop and ESLint
+  - [Agent Docs](../agent_docs) — `AGENTS.md`, conventions, and the hook that surfaces them
   - [Heroku](../heroku) — standard Heroku deployment configuration
   - [Sentry](../sentry) — error monitoring for Ruby and JavaScript
   - [Lograge](../lograge) — condensed request logging

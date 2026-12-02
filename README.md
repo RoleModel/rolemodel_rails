@@ -77,6 +77,7 @@ bin/rails g
 ## Generators
 
 * [Core Setup](./lib/generators/rolemodel/core_setup)
+* [Agent Docs](./lib/generators/rolemodel/agent_docs)
 * [Github](./lib/generators/rolemodel/github)
 * [Heroku](./lib/generators/rolemodel/heroku)
 * [Readme](./lib/generators/rolemodel/readme)
@@ -129,7 +130,7 @@ Generators that leave behind conventions a coding agent needs to follow also ins
 | `rolemodel:turbo:modals` | `turbo-modals` |
 | `rolemodel:turbo:form` | `dynamic-forms` |
 | `rolemodel:soft_destroyable` | `soft-destroyable` |
-| `rolemodel:core_setup` | `polymorphic-parent-resources`, `rake-tasks` |
+| `rolemodel:core_setup` | `controller-patterns`, `polymorphic-parent-resources`, `rake-tasks` |
 
 ## Utilities
 

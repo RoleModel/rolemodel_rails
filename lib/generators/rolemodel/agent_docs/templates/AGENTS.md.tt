@@ -1,0 +1,26 @@
+# <%= project_name %>
+
+<One sentence: what this app is, plus the one fact that changes how every task in it is approached.>
+
+## How We Build
+
+- Deliver the smallest change that adds value. Speculative complexity makes the next change harder, so never pre-solve a hypothetical case; flag real uncertainty in one line and move on.
+- Make the change easy, then make the easy change. When extending something, ask whether it's still the right shape, and reshape it first if not.
+- Think like a Rubyist: prefer polymorphism to conditionals, and Rails conventions to custom machinery.
+- Fix root causes, never symptoms. When reusing a method exposes a bug, fix that method rather than writing a near-copy around it.
+- Testability is a code virtue: write code that looks test-first even when it wasn't. Test behavior, not implementation, and don't over-constrain.
+- Prefer a clearer name or an extracted method to a comment.
+
+## Before Editing
+
+- Read `docs/CONVENTIONS.md`, then the convention files relevant to the task.
+- No new gems, top-level directories, base classes, or JS libraries without asking. If no existing pattern fits, stop and say so.
+- Keep changes minimal and focused; preserve unrelated work in a dirty tree.
+- Write a focused failing test before implementing feature behavior.
+
+## Verification
+
+- `bin/setup` once per checkout; `bin/dev` to run the app.
+- `bundle exec rspec spec/path/to_spec.rb` for the specs your change touches. CI runs the full suite; don't run it locally.
+- `bundle exec rubocop -a`
+- `yarn eslint`
