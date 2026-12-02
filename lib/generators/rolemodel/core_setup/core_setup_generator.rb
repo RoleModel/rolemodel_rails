@@ -27,6 +27,7 @@ module Rolemodel
       generate 'rolemodel:github'
       generate 'rolemodel:readme'
       generate 'rolemodel:linters:all'
+      generate 'rolemodel:agent_docs'
       return if options.skip_deployable?
 
       generate 'rolemodel:heroku'

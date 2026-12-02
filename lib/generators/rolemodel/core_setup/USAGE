@@ -2,8 +2,8 @@ Description:
   Runs the core generators every new Rails app should have
 
   Sets up Slim, Webpack, Optics, SimpleForm, Tom Select, testing (RSpec &
-  friends), Turbo, flash messages, GitHub config, README, linters, Heroku
-  deployment, Sentry, and Lograge. It also installs the agent skills for
+  friends), Turbo, flash messages, GitHub config, README, linters, agent
+  docs and conventions, Heroku deployment, Sentry, and Lograge. It also installs the agent skills for
   controller patterns, resource_for, and TaskTools. The result is an app
   that is ready to push directly to Heroku.
 

@@ -4,6 +4,7 @@
 
 ## What you get
 
+* [Agent Docs](./agent_docs)
 * [Editors](./editors)
 * [Github](./github)
 * [GoodJob](./good_job)
