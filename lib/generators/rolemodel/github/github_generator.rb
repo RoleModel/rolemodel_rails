@@ -7,10 +7,16 @@ module Rolemodel
 
     class_option :playwright, type: :boolean, default: true,
                  desc: 'Install Playwright in CI for system tests? (otherwise Chrome)'
+    class_option :primary_branch, type: :string, default: 'main',
+                 desc: 'Branch the staging branch is rebuilt from'
 
     def set_rm_actions_version
       tags = `git ls-remote --tags #{GITHUB_ACTIONS_REPO}` rescue 'refs/tags/v3'
       @rm_actions_version = tags.scan(%r{refs/tags/v(\d+)\s*$}).flatten.max_by(&:to_i)
+    end
+
+    def set_primary_branch
+      @primary_branch = options.primary_branch
     end
 
     def install_github_config
