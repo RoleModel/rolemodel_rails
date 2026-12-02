@@ -70,5 +70,22 @@ Style/EachWithObject:
 Style/Documentation:
   Enabled: false
 
+Style/ItBlockParameter:
+  EnforcedStyle: always
+
+Style/EndlessMethod:
+  EnforcedStyle: require_single_line
+
+Style/TrailingCommaInArrayLiteral:
+  EnforcedStyleForMultiline: consistent_comma
+
+Style/TrailingCommaInHashLiteral:
+  EnforcedStyleForMultiline: consistent_comma
+
+# Parent and child setters keep inverted index/new/create conditions,
+# even when the controller doesn't define all three.
+Rails/LexicallyScopedActionFilter:
+  Enabled: false
+
 Cops/NoChromeTag:
   AutoCorrect: contextual

@@ -34,6 +34,8 @@ app you can push straight to Heroku right after generation.
   - [Heroku](../heroku) — standard Heroku deployment configuration
   - [Sentry](../sentry) — error monitoring for Ruby and JavaScript
   - [Lograge](../lograge) — condensed request logging
+  - The [`controller-patterns`](https://github.com/RoleModel/skills/tree/main/skills/controller-patterns)
+    agent skill for RoleModel's controller shapes, installed into `.agents/skills`
   - The [`polymorphic-parent-resources`](https://github.com/RoleModel/skills/tree/main/skills/polymorphic-parent-resources)
     and [`rake-tasks`](https://github.com/RoleModel/skills/tree/main/skills/rake-tasks) agent skills for
     `resource_for` and `Rolemodel::Utility::TaskTools`, installed into `.agents/skills`
