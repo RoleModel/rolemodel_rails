@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2.9.1] Dec 2, 2026
+
+- Generate ci.yml as a caller of RoleModel/actions' rails-ci workflow (#234)
+
 ## [v2.9.0] Dec 2, 2026
 
 - Add rolemodel:agent_docs and run it from core_setup (#233)
@@ -125,6 +129,7 @@ The first release on RubyGems.
   `slim-rails`, under a single `Rolemodel` namespace in place of `RolemodelRails`.
 - A Rails engine lets the host app discover the generators lazily instead of loading them at boot.
 
+[v2.9.1]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.9.1
 [v2.9.0]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.9.0
 [v2.8.0]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.8.0
 [v2.7.1]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.7.1
