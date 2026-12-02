@@ -38,16 +38,10 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
 
   it 'creates the staging branch workflow' do
     assert_file '.github/workflows/maintain-staging.yml' do |content|
-      expect(content).to include('RoleModel/actions/staging-auto-merge@v5')
+      expect(content).to include('uses: RoleModel/actions/.github/workflows/maintain-staging.yml@v5')
       expect(content).to include('primary-branch: main')
-      expect(content).to include('run: bin/setup-schema-merge')
+      expect(content).to include('deploy-key: ${{ secrets.AUTOMATED_COMMITS_KEY }}')
     end
-  end
-
-  it 'installs the db/schema.rb merge driver' do
-    expect(File.executable?(File.join(destination_root, 'bin/schema-merge'))).to be true
-    expect(File.executable?(File.join(destination_root, 'bin/setup-schema-merge'))).to be true
-    assert_file '.gitattributes', %r{^db/schema\.rb merge=railsschema$}
   end
 
   it 'creates github pull request template' do

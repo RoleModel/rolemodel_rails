@@ -31,21 +31,6 @@ module Rolemodel
       say '👉 See CODEOWNERS file for important instructions.', %i[bold red on_blue]
     end
 
-    def install_schema_merge_driver
-      copy_file 'bin/schema-merge', mode: :preserve
-      copy_file 'bin/setup-schema-merge', mode: :preserve
-
-      gitattribute = <<~TEXT
-        # Resolve schema version conflicts with bin/schema-merge (see bin/setup-schema-merge).
-        db/schema.rb merge=railsschema
-      TEXT
-      if File.exist?(File.join(destination_root, '.gitattributes'))
-        append_to_file '.gitattributes', "\n#{gitattribute}"
-      else
-        create_file '.gitattributes', gitattribute
-      end
-    end
-
     def update_database_yml_for_ci
       insert_into_file 'config/database.yml', after: /database: .*_test.*\n/ do
         optimize_indentation <<~YML, 2

@@ -8,29 +8,14 @@ on:
   pull_request:
     types: [labeled, unlabeled, closed, synchronize]
 
-concurrency: maintain-staging
-
 jobs:
-  rebuild:
-    name: Rebuild Staging
-    if: contains(github.event.pull_request.labels.*.name, 'Staging') || github.event.label.name == 'Staging' || (github.event.action == 'closed' && github.event.pull_request.merged)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  staging:
+    uses: RoleModel/actions/.github/workflows/maintain-staging.yml@v<%= @rm_actions_version %>
     permissions:
       contents: write
-      issues: write
+      issues: read
       pull-requests: write
-    steps:
-      # Push with a deploy key so the push to staging triggers deploy-staging.yml.
-      - uses: actions/checkout@v6
-        with:
-          ref: staging
-          fetch-depth: 0
-          ssh-key: ${{ secrets.AUTOMATED_COMMITS_KEY }}
-
-      - name: Configure db/schema.rb merge driver
-        run: bin/setup-schema-merge
-
-      - uses: RoleModel/actions/staging-auto-merge@v<%= @rm_actions_version %>
-        with:
-          primary-branch: <%= @primary_branch %>
+    with:
+      primary-branch: <%= @primary_branch %>
+    secrets:
+      deploy-key: ${{ secrets.AUTOMATED_COMMITS_KEY }}

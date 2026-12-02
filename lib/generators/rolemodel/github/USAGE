@@ -12,6 +12,3 @@ Example:
         .github/pull_request_template.md
         .github/dependabot.yml
         .github/CODEOWNERS
-        bin/schema-merge
-        bin/setup-schema-merge
-        .gitattributes (routes db/schema.rb to bin/schema-merge)
