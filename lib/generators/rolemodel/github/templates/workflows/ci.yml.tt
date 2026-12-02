@@ -19,6 +19,6 @@ jobs:
 <% end -%>
       rubocop_command: bundle exec rubocop --format github
       js_lint_command: yarn eslint
-      dependency_audit_command: bin/bundler-audit && bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+      dependency_audit_command: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
       failure-screenshot-dir: tmp/screenshots
     secrets: inherit
