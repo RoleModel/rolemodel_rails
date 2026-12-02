@@ -7,8 +7,9 @@ module Rolemodel
     class_option :skip_deployable, type: :boolean, default: false, desc: 'skip generators for app deployment (Heroku, Sentry, Lograge)'
 
     def install_agent_skills
-      say 'Installing agent skills for the rolemodel_rails utilities', :green
+      say 'Installing agent skills', :green
 
+      install_skill 'controller-patterns'
       install_skill 'polymorphic-parent-resources'
       install_skill 'rake-tasks'
     end
