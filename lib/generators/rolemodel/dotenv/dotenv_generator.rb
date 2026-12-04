@@ -65,8 +65,23 @@ module Rolemodel
           port: <%= EnvValue.string('DB_PORT') %>
           username: <%= EnvValue.string('POSTGRES_USER') %>
           password: <%= EnvValue.string('POSTGRES_PASSWORD') %>
+          connect_timeout: <%= EnvValue.string('DB_CONNECT_TIMEOUT', default: '15') %>
+          variables:
+            statement_timeout: <%= EnvValue.string('DB_STATEMENT_TIMEOUT', default: '15s') %>
+            lock_timeout: <%= EnvValue.string('DB_LOCK_TIMEOUT', default: '10s') %>
         YML
       end
+    end
+
+    # Two more connections than threads, for background threads such as GoodJob's.
+    def read_database_pool_from_env
+      return unless File.exist?(File.join(destination_root, 'config/database.yml'))
+
+      gsub_file(
+        'config/database.yml',
+        /^(  (?:max_connections|pool): ).*$/,
+        "\\1<%= EnvValue.string('DB_POOL') { EnvValue.string('RAILS_MAX_THREADS', default: '5').to_i + 2 } %>"
+      )
     end
   end
 end

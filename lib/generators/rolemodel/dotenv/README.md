@@ -57,6 +57,34 @@ POSTGRES_PASSWORD=password
 
 You don't need to change production. In production, the `username:` and `password:` lines in the `production:` block take the place of `POSTGRES_USER` and `POSTGRES_PASSWORD`. On Heroku, `DATABASE_URL` takes the place of all four keys.
 
+### Connections and timeouts
+
+The generator also sets the connection pool and some timeouts in the `default:` block:
+
+| ENV key | Setting | When unset |
+|---|---|---|
+| `DB_POOL` | `max_connections`. Files made before Rails 8.1 call it `pool`, and Rails 8.1 reads both. | `RAILS_MAX_THREADS` plus 2, or 7 when that is unset too. The 2 extra connections are for background threads such as GoodJob's. Set `DB_POOL` only if you see "could not obtain a connection from the pool" errors. |
+| `DB_CONNECT_TIMEOUT` | Seconds to wait while opening a new connection to PostgreSQL | `15`. This is higher than the usual 5, because a new Heroku dyno can take longer than that to reach a shared database. |
+| `DB_STATEMENT_TIMEOUT` | Longest time one SQL statement can run | `15s`. PostgreSQL cancels a statement that runs longer, and Rails raises `ActiveRecord::QueryCanceled`. That stops one bad query from tying up a connection. |
+| `DB_LOCK_TIMEOUT` | Longest time a statement waits for a lock | `10s` |
+
+`DB_CONNECT_TIMEOUT` is a whole number of seconds. The other two take a PostgreSQL duration such as `30s` or `5min`. A bare number there means milliseconds.
+
+A migration or import that needs more time can raise the statement timeout for one transaction:
+
+```ruby
+ApplicationRecord.transaction do
+  ApplicationRecord.connection.execute("SET LOCAL statement_timeout = '30min'")
+  # the slow work
+end
+```
+
+To turn the timeout off for one command, set the variable on that command:
+
+```
+DB_STATEMENT_TIMEOUT=0 bin/rails db:migrate
+```
+
 ## Read a setting with `EnvValue`
 
 `EnvValue` reads a value from ENV. A blank value counts as unset. When the value is unset, `EnvValue` uses a default.
