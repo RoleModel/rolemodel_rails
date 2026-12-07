@@ -55,7 +55,7 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
     # Renders the generated file with only the given database keys set.
     def render_database_yml(env = {}, environment = 'development')
       load File.join(destination_root, 'lib/env_value.rb') unless defined?(EnvValue)
-      keys = File.read(database_yml).scan(/EnvValue\.string\('(\w+)'/).flatten.uniq
+      keys = File.read(database_yml).scan(/EnvValue\.\w+\('(\w+)'/).flatten.uniq
       saved = ENV.to_h.slice(*keys)
       keys.each { ENV.delete(it) }
       ENV.update(env)
@@ -74,8 +74,8 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
           default: &default
             host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
             port: <%= EnvValue.string('DB_PORT') %>
-            username: <%= EnvValue.string('POSTGRES_USER')&.to_json %>
-            password: <%= EnvValue.string('POSTGRES_PASSWORD')&.to_json %>
+            username: <%= EnvValue.quoted_string('POSTGRES_USER') %>
+            password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
             connect_timeout: <%= EnvValue.string('DB_CONNECT_TIMEOUT', default: '15') %>
             variables:
               statement_timeout: <%= EnvValue.string('DB_STATEMENT_TIMEOUT', default: '15s') %>

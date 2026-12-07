@@ -27,17 +27,13 @@ module Rolemodel
       say '👉 See CODEOWNERS file for important instructions.', %i[bold red on_blue]
     end
 
+    # CI sets POSTGRES_USER and POSTGRES_PASSWORD. The settings rolemodel:dotenv adds to
+    # config/database.yml read them, so run it unless it has already added them.
     def update_database_yml_for_ci
-      return if database_settings_from_env?
+      database_yml = File.read(File.join(destination_root, 'config/database.yml'))
+      return if database_yml.include?(DotenvGenerator::DATABASE_MARKER)
 
-      insert_into_file 'config/database.yml', DotenvGenerator::CI_DATABASE_OVERRIDE, after: /database: .*_test.*\n/
-    end
-
-    private
-
-    # rolemodel:dotenv reads the same keys in the default block, and also honors DB_HOST.
-    def database_settings_from_env?
-      File.read(File.join(destination_root, 'config/database.yml')).include?(DotenvGenerator::DATABASE_MARKER)
+      invoke 'rolemodel:dotenv', [], options.slice(:pretend)
     end
   end
 end
