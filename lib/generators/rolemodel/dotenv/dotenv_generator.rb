@@ -10,8 +10,8 @@ module Rolemodel
     CONNECTION_SETTINGS = <<~'YML'
       host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
       port: <%= EnvValue.string('DB_PORT') %>
-      username: <%= EnvValue.string('POSTGRES_USER')&.to_json %>
-      password: <%= EnvValue.string('POSTGRES_PASSWORD')&.to_json %>
+      username: <%= EnvValue.quoted_string('POSTGRES_USER') %>
+      password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
       connect_timeout: <%= EnvValue.string('DB_CONNECT_TIMEOUT', default: '15') %>
     YML
 
@@ -28,8 +28,8 @@ module Rolemodel
     # The pool line in a new Rails app. Files made before Rails 8.1 call it `pool`.
     STOCK_POOL = /^(  (?:max_connections|pool): )<%= ENV\.fetch\("RAILS_MAX_THREADS"\) \{ 5 \} %>$/
 
-    # What rolemodel:github adds to the test block when this generator has not run.
-    # It always connects to localhost, so this generator removes it.
+    # What older versions of rolemodel:github added to the test block. It always connects
+    # to localhost, so this generator removes it.
     CI_DATABASE_OVERRIDE = <<~'YML'.indent(2)
       <% if ENV.has_key?("POSTGRES_USER") %>
       username: <%= ENV.fetch("POSTGRES_USER") %>
@@ -90,8 +90,6 @@ module Rolemodel
     # A blank value renders as an empty YAML value, which is nil, so PostgreSQL uses its own
     # default: the local socket, port 5432 and the OS user. A password needs a TCP connection,
     # so the host falls back to localhost when POSTGRES_USER is set. DATABASE_URL still wins.
-    # The credentials render as JSON strings, which YAML reads as quoted strings, so a value
-    # such as `01234` or `abc #def` stays as typed.
     def read_database_settings_from_env
       edit_database_default_block do |block|
         next block if block.include?(DATABASE_MARKER)

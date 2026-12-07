@@ -6,6 +6,7 @@
 #
 #   EnvValue.string('DEFAULT_URL') { 'http://localhost:3000' }
 #   EnvValue.string('API_CLIENT_ID', local: 'dev-client-id')
+#   EnvValue.quoted_string('POSTGRES_PASSWORD') # for ERB in a YAML file
 #   EnvValue.string!('FROM') # raises KeyError when unset, ArgumentError when blank
 #   EnvValue.url('DEFAULT_URL') # raises ArgumentError without a scheme and host
 #   EnvValue.string('ENCRYPTION_KEY', default: 'dev-key', production: nil)
@@ -20,6 +21,12 @@ module EnvValue
 
   def string(key, **defaults, &)
     read(key) || fallback(defaults, &)
+  end
+
+  # The value in double quotes, for ERB in a YAML file such as config/database.yml. YAML then
+  # reads `01234` or `abc #def` as typed. nil when unset, which YAML reads as no value.
+  def quoted_string(key, **defaults, &)
+    string(key, **defaults, &)&.to_json
   end
 
   def string!(key)
