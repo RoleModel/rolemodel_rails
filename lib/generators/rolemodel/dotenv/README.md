@@ -40,8 +40,20 @@ The generator adds these lines to the `default:` block in `config/database.yml`.
 ```yaml
 host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
 port: <%= EnvValue.string('DB_PORT') %>
-username: <%= EnvValue.string('POSTGRES_USER') %>
-password: <%= EnvValue.string('POSTGRES_PASSWORD') %>
+username: <%= EnvValue.string('POSTGRES_USER')&.to_json %>
+password: <%= EnvValue.string('POSTGRES_PASSWORD')&.to_json %>
+```
+
+If `config/database.yml` has no `default: &default` block, the generator changes nothing in it and prints a message. Add the lines by hand.
+
+If your `test:` block has these lines from an older `rolemodel:github`, the generator removes them. The test database then uses `DB_HOST` like every other environment:
+
+```yaml
+<% if ENV.has_key?("POSTGRES_USER") %>
+username: <%= ENV.fetch("POSTGRES_USER") %>
+password: <%= ENV.fetch("POSTGRES_PASSWORD") { nil } %>
+host: localhost
+<% end %>
 ```
 
 If PostgreSQL runs on your computer with its usual settings, leave these keys unset. The app connects the way a new Rails app does: through the local socket on port 5432, as your computer's user.
@@ -55,6 +67,8 @@ POSTGRES_USER=postgres
 POSTGRES_PASSWORD=password
 ```
 
+The `to_json` calls make sure a password such as `01234` or `abc #def` reaches PostgreSQL unchanged.
+
 You don't need to change production. In production, the `username:` and `password:` lines in the `production:` block take the place of `POSTGRES_USER` and `POSTGRES_PASSWORD`. On Heroku, `DATABASE_URL` takes the place of all four keys.
 
 ### Connections and timeouts
@@ -67,6 +81,10 @@ The generator also sets the connection pool and some timeouts in the `default:` 
 | `DB_CONNECT_TIMEOUT` | Seconds to wait while opening a new connection to PostgreSQL | `15`. This is higher than the usual 5, because a new Heroku dyno can take longer than that to reach a shared database. |
 | `DB_STATEMENT_TIMEOUT` | Longest time one SQL statement can run | `15s`. PostgreSQL cancels a statement that runs longer, and Rails raises `ActiveRecord::QueryCanceled`. That stops one bad query from tying up a connection. |
 | `DB_LOCK_TIMEOUT` | Longest time a statement waits for a lock | `10s` |
+
+The generator changes the pool line only if it still has the value a new Rails app gives it. If you set your own pool size, it stays.
+
+If the `default:` block already has a `variables:` map, the generator adds `statement_timeout` and `lock_timeout` to it instead of adding a second map.
 
 `DB_CONNECT_TIMEOUT` is a whole number of seconds. The other two take a PostgreSQL duration such as `30s` or `5min`. A bare number there means milliseconds.
 

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../dotenv/dotenv_generator'
+
 module Rolemodel
   class GithubGenerator < GeneratorBase
     GITHUB_ACTIONS_REPO = 'https://github.com/RoleModel/actions.git'
@@ -26,15 +28,16 @@ module Rolemodel
     end
 
     def update_database_yml_for_ci
-      insert_into_file 'config/database.yml', after: /database: .*_test.*\n/ do
-        optimize_indentation <<~YML, 2
-          <% if ENV.has_key?("POSTGRES_USER") %>
-          username: <%= ENV.fetch("POSTGRES_USER") %>
-          password: <%= ENV.fetch("POSTGRES_PASSWORD") { nil } %>
-          host: localhost
-          <% end %>
-        YML
-      end
+      return if database_settings_from_env?
+
+      insert_into_file 'config/database.yml', DotenvGenerator::CI_DATABASE_OVERRIDE, after: /database: .*_test.*\n/
+    end
+
+    private
+
+    # rolemodel:dotenv reads the same keys in the default block, and also honors DB_HOST.
+    def database_settings_from_env?
+      File.read(File.join(destination_root, 'config/database.yml')).include?(DotenvGenerator::DATABASE_MARKER)
     end
   end
 end
