@@ -10,7 +10,7 @@
 #   POSTGRES_PLAN    default heroku-postgresql:essential-0
 #   PAPERTRAIL_PLAN  default the Papertrail plan named "Development"
 #
-# Needs: heroku and gh CLIs logged in, jq, config/master.key (or config/credentials/<stage>.key), and the current branch pushed.
+# Needs: heroku and gh CLIs logged in, jq, config/master.key (or config/credentials/<rails env>.key), and the current branch pushed.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -39,6 +39,11 @@ fi
 
 step "Buildpacks"
 BUILDPACKS=$(heroku buildpacks -a "$APP")
+# Node.js must build before Ruby so assets can compile; move it ahead if it isn't.
+if [[ $BUILDPACKS == *heroku/ruby*heroku/nodejs* ]]; then
+  heroku buildpacks:remove heroku/nodejs -a "$APP"
+  BUILDPACKS=${BUILDPACKS//heroku\/nodejs/}
+fi
 [[ $BUILDPACKS == *heroku/nodejs* ]] || heroku buildpacks:add --index 1 heroku/nodejs -a "$APP"
 [[ $BUILDPACKS == *heroku/ruby* ]] || heroku buildpacks:add heroku/ruby -a "$APP"
 
@@ -52,8 +57,10 @@ if [[ $ADDONS != *papertrail* ]]; then
 fi
 
 step "Config vars"
-# The key goes straight from the file to Heroku and is never printed.
-KEY_FILE=config/credentials/$STAGE.key
+# The key goes straight from the file to Heroku and is never printed. It must match the
+# Rails environment the app boots in, which is production unless RAILS_ENV says otherwise.
+RAILS_ENV=$(heroku config:get RAILS_ENV -a "$APP")
+KEY_FILE=config/credentials/${RAILS_ENV:-production}.key
 [[ -f $KEY_FILE ]] || KEY_FILE=config/master.key
 CONFIG=(RAILS_MASTER_KEY="$(cat "$KEY_FILE")" SENTRY_ENVIRONMENT="$STAGE")
 [[ -z ${SENTRY_DSN:-} ]] || CONFIG+=(SENTRY_DSN="$SENTRY_DSN")
@@ -61,7 +68,9 @@ heroku config:set -a "$APP" "${CONFIG[@]}" >/dev/null
 heroku labs:enable runtime-dyno-metadata -a "$APP"
 
 step "Deploy $(git branch --show-current)"
-git remote get-url "heroku-$STAGE" >/dev/null 2>&1 || heroku git:remote -a "$APP" -r "heroku-$STAGE"
+# Point the remote at this app even if it already exists for another one.
+GIT_URL=https://git.heroku.com/$APP.git
+git remote set-url "heroku-$STAGE" "$GIT_URL" 2>/dev/null || git remote add "heroku-$STAGE" "$GIT_URL"
 git push "heroku-$STAGE" HEAD:main
 
 step "Dynos"
@@ -73,7 +82,8 @@ fi
 step "Health check"
 URL=$(heroku apps:info -a "$APP" --json | jq -r '.app.web_url' | sed 's:/*$::')
 for _ in {1..12}; do
-  STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$URL/up")
+  # A connection failure prints 000; keep retrying instead of letting set -e exit.
+  STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$URL/up" || true)
   [[ $STATUS == 200 ]] && break
   sleep 5
 done

@@ -21,6 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # With an empty app name the deploy action creates a randomly named Heroku app.
+      - name: Check the Heroku app is set up
+        if: vars.HEROKU_APP_NAME == ''
+        run: |
+          echo "::error::HEROKU_APP_NAME isn't set on the Production environment. Run heroku_setup from the deploy-app skill first."
+          exit 1
+
       - name: Install Heroku CLI
         run: |
           curl https://cli-assets.heroku.com/install.sh | sh

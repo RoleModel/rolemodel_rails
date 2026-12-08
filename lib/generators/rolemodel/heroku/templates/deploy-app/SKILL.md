@@ -132,8 +132,8 @@ fix the root cause (and flag it for the generator), never paper over it.
    so it is safe to re-run after a failure:
    - creates the app in the team, adds the `heroku/nodejs` then `heroku/ruby` buildpacks
    - adds `heroku-postgresql:essential-0` and the Papertrail plan named "Development"
-   - sets `RAILS_MASTER_KEY` (from `config/credentials/<stage>.key` when it exists, else
-     `config/master.key`), `SENTRY_ENVIRONMENT`, and `SENTRY_DSN` when given; enables
+   - sets `RAILS_MASTER_KEY` (from `config/credentials/<rails env>.key` when it exists,
+     else `config/master.key`; the Rails env is the app's `RAILS_ENV`, or `production`), `SENTRY_ENVIRONMENT`, and `SENTRY_DSN` when given; enables
      `runtime-dyno-metadata` so Sentry can detect releases
    - pushes the current branch to Heroku's `main`, sets the dyno type, scales a `worker`
      to 1 if the Procfile has one, and waits for `<web_url>/up` to return 200
@@ -153,8 +153,10 @@ fix the root cause (and flag it for the generator), never paper over it.
 
 1. Confirm the script set the environment variables:
    `gh variable list --env Staging` must show `HEROKU_APP_NAME` and `HEROKU_APP_URL`.
-   Never let the deploy workflow run before they exist: with an empty `HEROKU_APP_NAME`
-   the deploy action creates a randomly named Heroku app instead of failing.
+   With an empty `HEROKU_APP_NAME` the deploy action would create a randomly named Heroku
+   app, so the generated deploy workflows fail early until the variable exists. A push to
+   `staging` before setup shows that failure; it's expected, and the next run after setup
+   deploys normally.
 2. Confirm `.github/workflows/deploy-staging.yml` exists (the rolemodel-rails github
    generator installs it). If it's missing, the app skipped the github generator — tell
    the user to run it (`rails generate rolemodel:github`) rather than hand-writing the
