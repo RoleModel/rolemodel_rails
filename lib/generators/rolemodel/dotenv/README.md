@@ -17,7 +17,8 @@ bin/rails generate rolemodel:dotenv
   - `lib/env_value.rb`, required from `config/application.rb`.
   - `spec/lib/env_value_spec.rb`, when the app has a `spec` folder.
   - A new `config/database.yml` that reads its settings from ENV. See [Connect to a different database server](#connect-to-a-different-database-server).
-  - A warning in development and test when `.env_overrides.rb` still exists. See [Move from `env.rb`](#move-from-envrb).
+  - `config/application.rb` no longer loads `env.rb`, in apps that had it. See [Move from `env.rb`](#move-from-envrb).
+  - A warning in development and test if your computer still has an old `.env_overrides.rb` file. See [Move from `env.rb`](#move-from-envrb).
 
 ## Put a local value in `.env.local`
 
@@ -74,6 +75,14 @@ On Heroku, you don't need to set anything. Heroku sets `DATABASE_URL`, and it ta
 | `DB_STATEMENT_TIMEOUT` | Longest time one SQL statement can run. Use a PostgreSQL duration such as `30s` or `5min`. A bare number means milliseconds. | `15s`. PostgreSQL cancels a statement that runs longer, and Rails raises `ActiveRecord::QueryCanceled`. |
 | `DB_LOCK_TIMEOUT` | Longest time a statement waits for a lock. Use a duration, as for `DB_STATEMENT_TIMEOUT`. | `10s` |
 
+To give a setting a different default, change the Ruby block (`{ ... }`) at the end of its line in `config/database.yml`. See [Defaults for each environment](#defaults-for-each-environment).
+
+For example, if your GoodJob queues run their own threads, write a method that adds those threads to the web threads. Then call it in the `DB_POOL` block:
+
+```erb
+max_connections: <%= EnvValue.integer('DB_POOL') { MyApp.database_pool_size } %>
+```
+
 If a migration or import in your code fails with `ActiveRecord::QueryCanceled` every time it runs, raise the statement timeout for its transaction:
 
 ```ruby
@@ -116,6 +125,7 @@ Rails.configuration.x.sendgrid.api_key
 | `array` | the comma-separated items, trimmed | `[]` | — |
 | `boolean` | `true` for `true`, `t`, `1`, `yes`, `y`, `on`, `enabled`. `false` for `false`, `f`, `0`, `no`, `n`, `off`, `disabled`. Case does not matter. | `false` | raises on any other text, naming the key |
 | `url` | the URL | `nil` | raises when it has no scheme or host |
+| `integer` | the whole number | `nil` | raises on anything but a whole number, naming the key |
 
 Read settings in `config/application.rb`, so a raise stops the app when it starts. Then you see a bad value at once.
 
@@ -146,11 +156,10 @@ Some RoleModel apps keep local settings in `env.rb` and `.env_overrides.rb`. Tho
 
 If the app has `env.rb` or `.env_overrides.rb`:
 
-  1. Run the generator.
+  1. Run the generator. It removes the line in `config/application.rb` that loads `env.rb`. `env.rb` is what loads `.env_overrides.rb`, so from then on the app reads neither file. Your local values stop working until you finish step 2.
   2. Move each `ENV['KEY'] ||= 'value'` line from `env.rb` and `.env_overrides.rb` to `.env.local` as `KEY=value`.
   3. If `env.rb` set a value that production uses, add it as a default in `config/application.rb` with `EnvValue`.
-  4. Remove the line that requires `env.rb` from `config/application.rb`.
-  5. Delete `env.rb` and `.env_overrides.rb`.
+  4. Delete `env.rb` and `.env_overrides.rb`.
 
 If the app prints this warning when it starts in development or test, your computer still has a `.env_overrides.rb` file, and the app no longer reads it:
 
@@ -158,7 +167,7 @@ If the app prints this warning when it starts in development or test, your compu
 .env_overrides.rb is no longer loaded. Move its values to .env.local as KEY=value lines, then delete it.
 ```
 
-Git ignores `.env_overrides.rb`, so each developer has their own copy, and step 5 deletes only yours. After your change merges, ask each teammate to move their values and delete their copy.
+Git ignores `.env_overrides.rb`, so each developer has their own copy, and step 4 deletes only yours. After your change merges, ask each teammate to move their values and delete their copy.
 
 ## Generators that add settings
 

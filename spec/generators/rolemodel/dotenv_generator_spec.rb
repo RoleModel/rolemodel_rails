@@ -53,6 +53,44 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
     end
   end
 
+  describe 'env.rb' do
+    before { skip_bundle_add }
+
+    let(:application_rb) { File.join(destination_root, 'config/application.rb') }
+
+    def require_env_rb(line)
+      content = File.read(application_rb)
+      File.write(application_rb, content.sub("\n# Require the gems", "\n#{line}\n\n# Require the gems"))
+      expect(File.read(application_rb)).to include(line)
+    end
+
+    it 'stops loading env.rb, and says to move its values' do
+      require_env_rb("require './env'")
+      File.write(File.join(destination_root, 'env.rb'), "ENV['DEFAULT_URL'] ||= 'http://localhost:3000'\n")
+
+      output = run_generators[described_class]
+
+      assert_file 'config/application.rb' do |content|
+        expect(content).not_to include("require './env'")
+        expect(content).not_to include("\n\n\n")
+        expect(content).to include("warn '.env_overrides.rb is no longer loaded.")
+      end
+      expect(output).to include('config/application.rb no longer loads env.rb.')
+    end
+
+    it 'also removes require_relative, and says nothing when env.rb is gone' do
+      require_env_rb("require_relative '../env'")
+
+      output = run_generators[described_class]
+
+      assert_file 'config/application.rb' do |content|
+        expect(content).not_to include("require_relative '../env'")
+        expect(content).to include("require_relative '../lib/env_value'")
+      end
+      expect(output).not_to include('no longer loads env.rb')
+    end
+  end
+
   describe 'config/database.yml' do
     before { skip_bundle_add }
 
