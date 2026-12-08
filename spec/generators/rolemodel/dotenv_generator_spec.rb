@@ -1,4 +1,7 @@
 RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
+  # Answer yes when Thor asks whether to overwrite config/database.yml.
+  before { allow_any_instance_of(Thor::Shell::Basic).to receive(:file_collision).and_return(true) }
+
   # `bundle add dotenv` takes about a second. Only the Gemfile example needs it.
   def skip_bundle_add
     allow(Bundler).to receive(:with_original_env)
@@ -54,11 +57,6 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
     before { skip_bundle_add }
 
     let(:database_yml) { File.join(destination_root, 'config/database.yml') }
-    let(:pool) { "EnvValue.string('DB_POOL') { EnvValue.string('RAILS_MAX_THREADS', default: '5').to_i + 2 }" }
-
-    def edit_database_yml
-      File.write(database_yml, yield(File.read(database_yml)))
-    end
 
     # Renders the generated file with only the given database keys set.
     def render_database_yml(env = {}, environment = 'development')
@@ -73,27 +71,19 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       ENV.update(saved)
     end
 
-    it 'reads database settings from ENV in the default block once' do
-      run_generators
+    it 'replaces the stock file with one that reads database settings from ENV' do
       run_generators
 
       assert_file 'config/database.yml' do |content|
         expect(content).to include(<<~YML)
           default: &default
-            host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
-            port: <%= EnvValue.string('DB_PORT') %>
-            username: <%= EnvValue.quoted_string('POSTGRES_USER') %>
-            password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
-            connect_timeout: <%= EnvValue.string('DB_CONNECT_TIMEOUT', default: '15') %>
-            variables:
-              statement_timeout: <%= EnvValue.string('DB_STATEMENT_TIMEOUT', default: '15s') %>
-              lock_timeout: <%= EnvValue.string('DB_LOCK_TIMEOUT', default: '10s') %>
             adapter: postgresql
+            encoding: unicode
         YML
-        expect(content).to include("  max_connections: <%= #{pool} %>\n")
-        expect(content.scan('DB_HOST').size).to eq 1
-        expect(content.scan('DB_POOL').size).to eq 1
+        expect(content).to include("  port: <%= EnvValue.string('DB_PORT') %>\n")
+        expect(content).to include("  database: example_rails_current_test\n")
       end
+      expect(render_database_yml({}, 'production')['database']).to eq 'example_rails_current_production'
     end
 
     it 'renders database settings from ENV, with defaults when unset' do
@@ -106,6 +96,8 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       expect(defaults['variables']).to eq('statement_timeout' => '15s', 'lock_timeout' => '10s')
 
       expect(render_database_yml('POSTGRES_USER' => 'postgres')['host']).to eq 'localhost'
+      expect(render_database_yml('DB_HOST' => 'db.example.com', 'POSTGRES_USER' => 'postgres')['host'])
+        .to eq 'db.example.com'
       expect(render_database_yml('RAILS_MAX_THREADS' => '3')['max_connections']).to eq 5
       expect(render_database_yml('DB_POOL' => '20', 'RAILS_MAX_THREADS' => '3')['max_connections']).to eq 20
       expect(render_database_yml('DB_STATEMENT_TIMEOUT' => '0').dig('variables', 'statement_timeout')).to eq 0
@@ -118,67 +110,30 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       expect(config.values_at('username', 'password')).to eq ['01234', 'abc #def']
     end
 
-    it 'finds the default block when a comment follows its first line' do
-      edit_database_yml { it.sub("default: &default\n", "default: &default\n  # Shared settings\n") }
+    it 'adds a production database for each Solid gem the app uses' do
+      FileUtils.touch(File.join(destination_root, 'config/cache.yml'))
+      FileUtils.touch(File.join(destination_root, 'config/queue.yml'))
+      File.write(File.join(destination_root, 'config/cable.yml'), "production:\n  adapter: solid_cable\n")
 
       run_generators
 
-      config = render_database_yml('DB_HOST' => 'db.example.com')
-      expect(config['host']).to eq 'db.example.com'
-      expect(config['adapter']).to eq 'postgresql'
-      expect(config['variables']).to eq('statement_timeout' => '15s', 'lock_timeout' => '10s')
+      production = render_database_yml({}, 'production')
+      expect(production.keys).to eq %w[primary cache queue cable]
+      expect(production['queue']).to include(
+        'database' => 'example_rails_current_production_queue',
+        'migrations_paths' => 'db/queue_migrate',
+        'adapter' => 'postgresql'
+      )
     end
 
-    ["  variables: { timezone: UTC }\n", "  variables:\n    timezone: UTC\n"].each do |variables|
-      it "adds the timeouts to a variables map that is already there: #{variables.inspect}" do
-        edit_database_yml { it.sub("  encoding: unicode\n", "  encoding: unicode\n#{variables}") }
-
-        run_generators
-
-        expect(render_database_yml['variables']).to eq(
-          'statement_timeout' => '15s', 'lock_timeout' => '10s', 'timezone' => 'UTC'
-        )
-      end
-    end
-
-    it 'keeps a pool size someone chose' do
-      edit_database_yml do
-        it.sub('max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>', 'max_connections: 10')
-          .sub(/(production:\n  <<: \*default\n)/, "\\1  max_connections: 25\n")
-      end
-
-      run_generators
-
-      expect(render_database_yml['max_connections']).to eq 10
-      expect(render_database_yml({}, 'production')['max_connections']).to eq 25
-    end
-
-    it 'leaves config/database.yml alone when it has no default block' do
-      edit_database_yml { it.gsub('&default', '&shared').gsub('*default', '*shared') }
+    it 'keeps the file, and says how to update it, when the user does not overwrite it' do
+      allow_any_instance_of(Thor::Shell::Basic).to receive(:file_collision).and_return(false)
       before = File.read(database_yml)
 
-      run_generators
+      output = run_generators.values.first
 
       expect(File.read(database_yml)).to eq before
-    end
-
-    describe 'with rolemodel:github' do
-      before do
-        allow_any_instance_of(Rolemodel::GithubGenerator).to receive(:`).and_return('refs/tags/v5')
-      end
-
-      [
-        [described_class, Rolemodel::GithubGenerator],
-        [Rolemodel::GithubGenerator, described_class]
-      ].each do |generators|
-        it "honors DB_HOST in the test database when the order is #{generators.map(&:namespace).join(', ')}" do
-          run_generators(generators:)
-
-          assert_file('config/database.yml') { expect(it).not_to match(/^ +host: localhost$/) }
-          config = render_database_yml({ 'DB_HOST' => 'db.example.com', 'POSTGRES_USER' => 'postgres' }, 'test')
-          expect(config['host']).to eq 'db.example.com'
-        end
-      end
+      expect(output).to include('Use the database-config skill to update config/database.yml.')
     end
   end
 
