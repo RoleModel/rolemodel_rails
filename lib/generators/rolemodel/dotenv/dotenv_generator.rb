@@ -22,6 +22,7 @@ module Rolemodel
 
     # The `default: &default` line and every indented or blank line after it.
     DEFAULT_BLOCK = /^default: &default\b.*\n(?:(?:[ \t]+.*)?\n)*/
+    FIRST_LINE = /\A.*\n/
 
     POOL = "<%= EnvValue.string('DB_POOL') { EnvValue.string('RAILS_MAX_THREADS', default: '5').to_i + 2 } %>"
 
@@ -90,22 +91,17 @@ module Rolemodel
     # A blank value renders as an empty YAML value, which is nil, so PostgreSQL uses its own
     # default: the local socket, port 5432 and the OS user. A password needs a TCP connection,
     # so the host falls back to localhost when POSTGRES_USER is set. DATABASE_URL still wins.
+    # The pool gets two more connections than threads, for background threads such as GoodJob's.
+    # Only the stock Rails pool line changes, so a pool size someone chose stays as it is.
     def read_database_settings_from_env
       edit_database_default_block do |block|
+        block = block.sub(STOCK_POOL, "\\1#{POOL}")
         next block if block.include?(DATABASE_MARKER)
 
         block = add_timeouts_to_variables(block)
-        block.sub(/\A.*\n/) { "#{it}#{CONNECTION_SETTINGS.indent(2)}" }
+        block.sub(FIRST_LINE) { "#{it}#{CONNECTION_SETTINGS.indent(2)}" }
       end
       gsub_file 'config/database.yml', CI_DATABASE_OVERRIDE, ''
-    end
-
-    # Two more connections than threads, for background threads such as GoodJob's.
-    # Only the stock Rails line changes, so a pool size someone chose stays as it is.
-    def read_database_pool_from_env
-      edit_database_default_block do |block|
-        block.sub(STOCK_POOL, "\\1#{POOL}")
-      end
     end
 
     private
@@ -124,9 +120,14 @@ module Rolemodel
 
     # YAML keeps only the last `variables:` key, so add the timeouts to a map that is already there.
     def add_timeouts_to_variables(block)
-      block.dup.sub!(/^  variables:[ \t]*\{/) { "#{it} #{TIMEOUTS.lines.map(&:strip).join(', ')}," } ||
-        block.dup.sub!(/^  variables:[ \t]*(#.*)?\n/) { "#{it}#{TIMEOUTS.indent(4)}" } ||
-        block.sub(/\A.*\n/) { "#{it}  variables:\n#{TIMEOUTS.indent(4)}" }
+      case block
+      when /^  variables:[ \t]*\{/
+        block.sub(Regexp.last_match(0)) { "#{it} #{TIMEOUTS.lines.map(&:strip).join(', ')}," }
+      when /^  variables:[ \t]*(#.*)?\n/
+        block.sub(Regexp.last_match(0)) { "#{it}#{TIMEOUTS.indent(4)}" }
+      else
+        block.sub(FIRST_LINE) { "#{it}  variables:\n#{TIMEOUTS.indent(4)}" }
+      end
     end
   end
 end
