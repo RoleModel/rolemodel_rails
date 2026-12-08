@@ -156,10 +156,15 @@ Some RoleModel apps keep local settings in `env.rb` and `.env_overrides.rb`. Tho
 
 If the app has `env.rb` or `.env_overrides.rb`:
 
-  1. Run the generator. It removes the line in `config/application.rb` that loads `env.rb`. `env.rb` is what loads `.env_overrides.rb`, so from then on the app reads neither file. Your local values stop working until you finish step 2.
-  2. Move each `ENV['KEY'] ||= 'value'` line from `env.rb` and `.env_overrides.rb` to `.env.local` as `KEY=value`.
-  3. If `env.rb` set a value that production uses, add it as a default in `config/application.rb` with `EnvValue`.
-  4. Delete `env.rb` and `.env_overrides.rb`.
+  1. Run the generator. After it runs, the app reads neither `env.rb` nor `.env_overrides.rb`, so their values stop working until you finish steps 2 and 3. The generator removes the line in `config/application.rb` that loads `env.rb`, and `env.rb` is what loads `.env_overrides.rb`.
+  2. Move each `ENV['KEY'] ||= 'value'` line from `.env_overrides.rb` to `.env.local` as `KEY=value`. Git ignores both files, so these values stay on your computer.
+  3. Don't put the values from `env.rb` in `.env.local`. Git commits `env.rb`, so every developer, test run and CI used its values, and tests and CI don't read `.env.local`. Instead, move each `ENV['KEY'] ||= 'value'` line to an `EnvValue` default, on the line in `config/application.rb` that reads the key. If no line reads it yet, add one (see [Read a setting with `EnvValue`](#read-a-setting-with-envvalue)). Use `local:` for a value that only development and test need, and `default:` when production needs it too:
+
+     ```ruby
+     EnvValue.url('DEFAULT_URL', local: 'http://localhost:3000')
+     ```
+
+  4. Delete `env.rb`, and commit the deletion. Then delete your own copy of `.env_overrides.rb`.
 
 If the app prints this warning when it starts in development or test, your computer still has a `.env_overrides.rb` file, and the app no longer reads it:
 
@@ -167,7 +172,7 @@ If the app prints this warning when it starts in development or test, your compu
 .env_overrides.rb is no longer loaded. Move its values to .env.local as KEY=value lines, then delete it.
 ```
 
-Git ignores `.env_overrides.rb`, so each developer has their own copy, and step 4 deletes only yours. After your change merges, ask each teammate to move their values and delete their copy.
+Each developer has their own copy of `.env_overrides.rb`, and step 4 deletes only yours. After your change merges, ask each teammate to move their values and delete their copy.
 
 ## Generators that add settings
 
