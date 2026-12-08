@@ -171,7 +171,7 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       output = run_generators.values.first
 
       expect(File.read(database_yml)).to eq before
-      expect(output).to include('Use the database-config skill to update config/database.yml.')
+      expect(output).to include('ask your agent: "Use the app-config skill."')
     end
   end
 

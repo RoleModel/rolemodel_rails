@@ -52,7 +52,8 @@ module Rolemodel
       return unless File.exist?(File.join(destination_root, 'env.rb'))
 
       say_status :todo, 'config/application.rb no longer loads env.rb, so the app can fail to start until ' \
-                        'you move its values. See "Move from env.rb" in the rolemodel:dotenv README.', :yellow
+                        'you move its values. See "Move from env.rb" in the rolemodel:dotenv README, ' \
+                        'or ask your agent: "Use the app-config skill."', :yellow
     end
 
     # .env_overrides.rb is ignored by Git, so it stays on a developer's machine after the app
@@ -69,13 +70,13 @@ module Rolemodel
     end
 
     # Writes the RoleModel config/database.yml. When the file is already there, Thor asks
-    # before it overwrites it. A file that was kept needs the database-config skill.
+    # before it overwrites it. A file that was kept needs the app-config skill.
     def add_database_yml
       template 'config/database.yml'
       return if File.read(File.join(destination_root, 'config/database.yml')).include?("EnvValue.string('DB_HOST')")
 
-      say_status :skip, 'config/database.yml was kept. To bring it in line, ask your agent: ' \
-                        '"Use the database-config skill to update config/database.yml."', :yellow
+      say_status :skip, 'config/database.yml was kept. To bring it and the other app settings in line, ' \
+                        'ask your agent: "Use the app-config skill."', :yellow
     end
 
     private
