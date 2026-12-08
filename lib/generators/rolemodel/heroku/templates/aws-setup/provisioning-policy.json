@@ -53,13 +53,13 @@
         "iam:CreateLoginProfile",
         "iam:GetLoginProfile"
       ],
-      "Resource": "arn:aws:iam::*:user/billing/*"
+      "Resource": "arn:aws:iam::*:user/*-billing"
     },
     {
       "Sid": "BillingUsersGetOnlyBillingPolicies",
       "Effect": "Allow",
       "Action": "iam:AttachUserPolicy",
-      "Resource": "arn:aws:iam::*:user/billing/*",
+      "Resource": "arn:aws:iam::*:user/*-billing",
       "Condition": {
         "ArnEquals": {
           "iam:PolicyARN": [
