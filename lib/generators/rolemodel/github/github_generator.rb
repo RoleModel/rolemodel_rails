@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative '../dotenv/dotenv_generator'
-
 module Rolemodel
   class GithubGenerator < GeneratorBase
     GITHUB_ACTIONS_REPO = 'https://github.com/RoleModel/actions.git'
@@ -25,15 +23,6 @@ module Rolemodel
       copy_file 'CODEOWNERS', '.github/CODEOWNERS'
 
       say '👉 See CODEOWNERS file for important instructions.', %i[bold red on_blue]
-    end
-
-    # CI sets POSTGRES_USER and POSTGRES_PASSWORD. The settings rolemodel:dotenv adds to
-    # config/database.yml read them, so run it unless it has already added them.
-    def update_database_yml_for_ci
-      database_yml = File.join(destination_root, 'config/database.yml')
-      return if File.exist?(database_yml) && File.read(database_yml).include?(DotenvGenerator::DATABASE_MARKER)
-
-      invoke 'rolemodel:dotenv', [], options.slice(:pretend)
     end
   end
 end

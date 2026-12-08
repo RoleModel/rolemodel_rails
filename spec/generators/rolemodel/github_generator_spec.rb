@@ -13,8 +13,6 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
 
   before do
     allow_any_instance_of(described_class).to receive(:`).and_return(tags_fixture)
-    # The rolemodel:dotenv this runs would `bundle add dotenv`, which takes about a second.
-    allow(Bundler).to receive(:with_original_env)
     run_generators(command_options)
   end
 
@@ -34,16 +32,10 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
     end
   end
 
-  it 'creates ci.yml and reads the CI database settings from ENV' do
+  it 'creates ci.yml' do
     assert_file '.github/workflows/ci.yml' do |content|
       expect(content).to include('uses: RoleModel/actions/.github/workflows/rails-ci.yml@v5')
       expect(content).to include('playwright: true')
-    end
-
-    assert_file 'config/database.yml' do |content|
-      expect(content).to include("  username: <%= EnvValue.quoted_string('POSTGRES_USER') %>")
-      expect(content).to include("  password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>")
-      expect(content).not_to match(/^ +host: localhost$/)
     end
   end
 
