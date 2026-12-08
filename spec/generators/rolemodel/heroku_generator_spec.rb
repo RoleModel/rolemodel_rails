@@ -24,9 +24,10 @@ RSpec.describe Rolemodel::HerokuGenerator, type: :generator do
     assert_file 'lib/tasks/assets.rake'
   end
 
-  it 'prints the path to the deploy-app skill instead of copying it into the repo' do
-    expect(@output.values.join).to include('deploy-app/SKILL.md')
+  it 'prints the paths to the deploy-app and aws-setup skills instead of copying them into the repo' do
+    expect(@output.values.join).to include('deploy-app/SKILL.md', 'aws-setup/SKILL.md')
     assert_no_file 'AGENTS.md'
     assert_no_file '.claude/skills/deploy-app/SKILL.md'
+    assert_no_file '.claude/skills/aws-setup/SKILL.md'
   end
 end

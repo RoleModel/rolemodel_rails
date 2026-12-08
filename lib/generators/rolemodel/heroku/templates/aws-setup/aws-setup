@@ -1,0 +1,285 @@
+#!/usr/bin/env bash
+# Sets up S3 and SES for a Rails app in a client's AWS account.
+# Prints what it would do unless --apply is passed. Never deletes anything,
+# and skips anything that already exists, so it is safe to re-run.
+set -euo pipefail
+
+usage() {
+  cat <<EOF
+Usage: AWS_PROFILE=<project> $(basename "$0") <command> [--apply]
+
+Commands:
+  s3  <project> <env> --origins https://a.com,https://b.com
+      Private bucket <project>-<env> with CORS for direct uploads, and an
+      app user that can only touch that bucket.
+  ses <project> <env> --domain example.com
+      Domain identity, MAIL FROM domain, configuration set with events sent
+      to SNS, and an SMTP user. Prints the DNS records for the client.
+  billing <project>
+      Console user <project>-billing that can only see and pay the bill.
+      The client signs in with it to add or change the card.
+  dns <domain>
+      Prints the DNS records SES needs and whether the domain is verified.
+  teardown-check
+      Lists SES dedicated IPs, which bill monthly even when idle.
+
+Secrets go to \$AWS_SETUP_OUT (default ~/.aws-setup), never to the terminal.
+Region comes from AWS_REGION (default us-east-1).
+EOF
+  exit 1
+}
+
+APPLY=false ORIGINS="" DOMAIN=""
+args=()
+while (($#)); do
+  case $1 in
+    --apply) APPLY=true ;;
+    --origins) ORIGINS=${2:?--origins needs a value}; shift ;;
+    --domain) DOMAIN=${2:?--domain needs a value}; shift ;;
+    -h | --help) usage ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+set -- "${args[@]+"${args[@]}"}"
+(($#)) || usage
+
+REGION=${AWS_REGION:-us-east-1}
+export AWS_REGION=$REGION AWS_PAGER=""
+OUT_DIR=${AWS_SETUP_OUT:-$HOME/.aws-setup}
+
+say() { printf '%s\n' "$*" >&2; }
+die() { say "$*"; exit 1; }
+run() { if $APPLY; then "$@" >/dev/null; else say "would run: $*"; fi; }
+
+[ -n "${AWS_PROFILE:-}" ] || die "Set AWS_PROFILE to the project's provisioning profile."
+
+# AWS shows a new secret only once, so check there's somewhere to save it before making one.
+if $APPLY && ! (umask 077 && mkdir -p "$OUT_DIR" && [ -w "$OUT_DIR" ]) 2>/dev/null; then
+  die "Can't write to $OUT_DIR. Fix it or set AWS_SETUP_OUT, then re-run; nothing was changed."
+fi
+
+account_id() { aws sts get-caller-identity --query Account --output text; }
+
+write_env() {
+  local file="$OUT_DIR/$1.env"
+  shift
+  if ! (umask 077 && mkdir -p "$OUT_DIR" && printf '%s\n' "$@" >>"$file"); then
+    die "Couldn't save to $file, and AWS won't show this secret again. Have an account admin" \
+      "delete the access key (or reset the console password) just made in IAM, then re-run."
+  fi
+  say "Wrote credentials to $file. Move them to 1Password and the app's config, then delete the file."
+}
+
+# Users live under /app/ with the app-boundary permissions boundary; the
+# provisioning policy refuses to create them any other way.
+ensure_user() {
+  local user=$1 policy=$2
+  if aws iam get-user --user-name "$user" >/dev/null 2>&1; then
+    say "User $user exists."
+  else
+    run aws iam create-user --path /app/ --user-name "$user" \
+      --permissions-boundary "arn:aws:iam::$ACCOUNT:policy/app-boundary"
+  fi
+  run aws iam put-user-policy --user-name "$user" --policy-name "$user" --policy-document "$policy"
+}
+
+# Prints "<id> <secret>" when it made a key, and nothing when it skipped.
+# One key per user; rotate by hand. A failed AWS call fails the caller.
+new_key() {
+  local user=$1 count
+  count=$(aws iam list-access-keys --user-name "$user" --query 'length(AccessKeyMetadata)' --output text 2>/dev/null || echo 0)
+  if [ "$count" != 0 ]; then
+    say "$user already has an access key; not making another. If its secret was never saved," \
+      "have an account admin delete that key in IAM, then re-run."
+  elif ! $APPLY; then
+    say "would create an access key for $user"
+  else
+    aws iam create-access-key --user-name "$user" --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text
+  fi
+}
+
+# SES SMTP passwords are derived from the secret key, not the key itself.
+# https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html
+smtp_password() {
+  SECRET=$1 REGION=$REGION ruby -ropenssl -rbase64 -e '
+    sig = ["11111111", ENV["REGION"], "ses", "aws4_request", "SendRawEmail"]
+      .reduce("AWS4" + ENV["SECRET"]) { |key, msg| OpenSSL::HMAC.digest("SHA256", key, msg) }
+    print Base64.strict_encode64("\x04".b + sig)'
+}
+
+cmd_s3() {
+  local project=${1:?project} env=${2:?env}
+  local bucket="$project-$env" user="$project-$env-s3" origins="" origin key id secret
+  [ -n "$ORIGINS" ] || die "s3 needs --origins (the app's URLs, comma-separated)."
+  ACCOUNT=$(account_id)
+
+  for origin in ${ORIGINS//,/ }; do
+    [[ $origin =~ ^https?://[^/\"]+$ ]] || die "Bad origin: $origin (want https://host, no path)"
+    origins+="${origins:+,}\"$origin\""
+  done
+
+  if aws s3api head-bucket --bucket "$bucket" >/dev/null 2>&1; then
+    say "Bucket $bucket exists."
+  elif [ "$REGION" = us-east-1 ]; then
+    run aws s3api create-bucket --bucket "$bucket"
+  else
+    run aws s3api create-bucket --bucket "$bucket" --create-bucket-configuration "LocationConstraint=$REGION"
+  fi
+  run aws s3api put-public-access-block --bucket "$bucket" --public-access-block-configuration \
+    BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  # Matches the Rails guide for Active Storage direct uploads.
+  run aws s3api put-bucket-cors --bucket "$bucket" --cors-configuration \
+    "{\"CORSRules\":[{\"AllowedOrigins\":[$origins],\"AllowedMethods\":[\"PUT\"],\"AllowedHeaders\":[\"Content-Type\",\"Content-MD5\",\"Content-Disposition\"],\"MaxAgeSeconds\":3600}]}"
+
+  ensure_user "$user" "{\"Version\":\"2012-10-17\",\"Statement\":[
+    {\"Effect\":\"Allow\",\"Action\":\"s3:ListBucket\",\"Resource\":\"arn:aws:s3:::$bucket\"},
+    {\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:DeleteObject\"],\"Resource\":\"arn:aws:s3:::$bucket/*\"}]}"
+
+  key=$(new_key "$user")
+  if [ -n "$key" ]; then
+    read -r id secret <<<"$key"
+    write_env "$project-$env" "S3_BUCKET_NAME=$bucket" "S3_REGION=$REGION" \
+      "S3_ACCESS_KEY_ID=$id" "S3_SECRET_ACCESS_KEY=$secret"
+  fi
+}
+
+cmd_ses() {
+  local project=${1:?project} env=${2:?env}
+  local name="$project-$env" user="$project-$env-smtp" key id secret
+  [ -n "$DOMAIN" ] || die "ses needs --domain (the domain mail is sent from)."
+  ACCOUNT=$(account_id)
+  local topic="arn:aws:sns:$REGION:$ACCOUNT:$name-ses-events"
+
+  if aws sesv2 get-email-identity --email-identity "$DOMAIN" >/dev/null 2>&1; then
+    say "SES identity $DOMAIN exists."
+  else
+    run aws sesv2 create-email-identity --email-identity "$DOMAIN"
+  fi
+  run aws sesv2 put-email-identity-mail-from-attributes --email-identity "$DOMAIN" \
+    --mail-from-domain "mail.$DOMAIN" --behavior-on-mx-failure USE_DEFAULT_VALUE
+
+  if aws sesv2 get-configuration-set --configuration-set-name "$name" >/dev/null 2>&1; then
+    say "Configuration set $name exists."
+  else
+    run aws sesv2 create-configuration-set --configuration-set-name "$name"
+  fi
+  run aws sns create-topic --name "$name-ses-events"
+  run aws sns set-topic-attributes --topic-arn "$topic" --attribute-name Policy --attribute-value \
+    "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ses.amazonaws.com\"},\"Action\":\"sns:Publish\",\"Resource\":\"$topic\",\"Condition\":{\"StringEquals\":{\"AWS:SourceAccount\":\"$ACCOUNT\"}}}]}"
+  if aws sesv2 get-configuration-set-event-destinations --configuration-set-name "$name" \
+    --query 'EventDestinations[].Name' --output text 2>/dev/null | grep -qw sns; then
+    say "Event destination exists."
+  else
+    run aws sesv2 create-configuration-set-event-destination --configuration-set-name "$name" \
+      --event-destination-name sns --event-destination \
+      "{\"Enabled\":true,\"MatchingEventTypes\":[\"SEND\",\"DELIVERY\",\"BOUNCE\",\"COMPLAINT\",\"REJECT\"],\"SnsDestination\":{\"TopicArn\":\"$topic\"}}"
+  fi
+
+  ensure_user "$user" "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ses:SendRawEmail\",\"Resource\":[
+    \"arn:aws:ses:$REGION:$ACCOUNT:identity/$DOMAIN\",
+    \"arn:aws:ses:$REGION:$ACCOUNT:configuration-set/$name\"]}]}"
+
+  key=$(new_key "$user")
+  if [ -n "$key" ]; then
+    read -r id secret <<<"$key"
+    write_env "$name" "SMTP_ADDRESS=email-smtp.$REGION.amazonaws.com" "SMTP_PORT=587" \
+      "SMTP_USERNAME=$id" "SMTP_PASSWORD=$(smtp_password "$secret")" \
+      "SMTP_DOMAIN=$DOMAIN" "SES_CONFIGURATION_SET=$name"
+  fi
+
+  if $APPLY; then cmd_dns "$DOMAIN"; fi
+  if [ "$(aws sesv2 get-account --query ProductionAccessEnabled --output text)" != True ]; then
+    say ""
+    say "SES is in sandbox mode: it only sends to verified addresses. Request production access"
+    say "in the SES console (Account dashboard) before launch; AWS reviews it in about a day."
+  fi
+  say ""
+  say "Subscribe the app to $topic to receive delivery, bounce and complaint events."
+}
+
+cmd_billing() {
+  local project=${1:?project}
+  local user="$project-billing" policy password input error
+  ACCOUNT=$(account_id)
+
+  if aws iam get-user --user-name "$user" >/dev/null 2>&1; then
+    say "User $user exists."
+  else
+    # No path: IAMUserChangePassword only matches users at the root path.
+    run aws iam create-user --user-name "$user"
+  fi
+  # IAMUserChangePassword lets the client set their own password at first sign-in.
+  for policy in job-function/Billing IAMUserChangePassword; do
+    run aws iam attach-user-policy --user-name "$user" --policy-arn "arn:aws:iam::aws:policy/$policy"
+  done
+
+  if aws iam get-login-profile --user-name "$user" >/dev/null 2>&1; then
+    say "$user already has a console password; not changing it."
+  elif ! $APPLY; then
+    say "would set a temporary console password for $user"
+  else
+    password=$(ruby -rsecurerandom -e 'print SecureRandom.alphanumeric(20), "-Aa1"')
+    # Pass the password in a private file so it never shows up in the process list.
+    input=$(umask 077 && mktemp)
+    printf '{"UserName":"%s","Password":"%s","PasswordResetRequired":true}' "$user" "$password" >"$input"
+    error=$(aws iam create-login-profile --cli-input-json "file://$input" 2>&1 >/dev/null) || true
+    rm -f "$input"
+    if [ -n "$error" ]; then
+      say "$error"
+      [[ $error == *"service control policy"* ]] &&
+        say "Accounts from the Projects/Team signup block IAM console passwords; see account-setup.md."
+      exit 1
+    fi
+    write_env "$project-billing" "SIGN_IN_URL=https://$ACCOUNT.signin.aws.amazon.com/console" \
+      "USERNAME=$user" "TEMPORARY_PASSWORD=$password"
+  fi
+
+  say ""
+  say "The client only sees billing once root turns on IAM user and role access to Billing"
+  say "information (Account settings). The script can't do that step."
+}
+
+cmd_dns() {
+  local domain=${1:?domain} tokens status t
+  if ! tokens=$(aws sesv2 get-email-identity --email-identity "$domain" \
+    --query 'DkimAttributes.Tokens' --output text 2>/dev/null); then
+    die "No SES identity for $domain yet. Run the ses command first."
+  fi
+  status=$(aws sesv2 get-email-identity --email-identity "$domain" --query 'VerificationStatus' --output text)
+
+  echo "DNS records for $domain (status: $status)"
+  echo
+  for t in $tokens; do
+    printf 'CNAME  %s  %s\n' "$t._domainkey.$domain" "$t.dkim.amazonses.com"
+  done
+  printf 'MX     %s  %s\n' "mail.$domain" "10 feedback-smtp.$REGION.amazonses.com"
+  printf 'TXT    %s  %s\n' "mail.$domain" '"v=spf1 include:amazonses.com ~all"'
+  printf 'TXT    %s  %s\n' "_dmarc.$domain" '"v=DMARC1; p=none;"  (only if they have no DMARC record)'
+}
+
+cmd_teardown_check() {
+  local pools pool count found=false
+  pools=$(aws sesv2 list-dedicated-ip-pools --query 'DedicatedIpPools' --output text)
+  for pool in $pools; do
+    count=$(aws sesv2 get-dedicated-ips --pool-name "$pool" --query 'length(DedicatedIps)' --output text)
+    if [ "$count" != 0 ]; then
+      echo "Pool $pool has $count dedicated IP(s), billed monthly. Release them in the SES console."
+      found=true
+    fi
+  done
+  $found || echo "No dedicated IPs."
+}
+
+command=$1
+shift
+case $command in
+  s3) cmd_s3 "$@" ;;
+  ses) cmd_ses "$@" ;;
+  billing) cmd_billing "$@" ;;
+  dns) cmd_dns "$@" ;;
+  teardown-check) cmd_teardown_check ;;
+  *) usage ;;
+esac
+
+$APPLY || [[ $command == dns || $command == teardown-check ]] || say $'\nDry run. Re-run with --apply to make these changes.'

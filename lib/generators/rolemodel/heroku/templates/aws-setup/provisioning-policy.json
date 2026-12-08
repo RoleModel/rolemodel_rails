@@ -1,0 +1,115 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Whoami",
+      "Effect": "Allow",
+      "Action": "sts:GetCallerIdentity",
+      "Resource": "*"
+    },
+    {
+      "Sid": "Buckets",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:ListBucket",
+        "s3:GetBucketCORS",
+        "s3:PutBucketCORS",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:PutBucketPublicAccessBlock"
+      ],
+      "Resource": "arn:aws:s3:::*"
+    },
+    {
+      "Sid": "AppUsersOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetUser",
+        "iam:CreateAccessKey",
+        "iam:ListAccessKeys"
+      ],
+      "Resource": "arn:aws:iam::*:user/app/*"
+    },
+    {
+      "Sid": "AppUsersMustHaveBoundary",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateUser",
+        "iam:PutUserPolicy"
+      ],
+      "Resource": "arn:aws:iam::*:user/app/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/app-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "BillingUsersOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateUser",
+        "iam:GetUser",
+        "iam:CreateLoginProfile",
+        "iam:GetLoginProfile"
+      ],
+      "Resource": "arn:aws:iam::*:user/*-billing"
+    },
+    {
+      "Sid": "BillingUsersGetOnlyBillingPolicies",
+      "Effect": "Allow",
+      "Action": "iam:AttachUserPolicy",
+      "Resource": "arn:aws:iam::*:user/*-billing",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/job-function/Billing",
+            "arn:aws:iam::aws:policy/IAMUserChangePassword"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "Email",
+      "Effect": "Allow",
+      "Action": [
+        "ses:GetAccount",
+        "ses:CreateEmailIdentity",
+        "ses:GetEmailIdentity",
+        "ses:PutEmailIdentityMailFromAttributes",
+        "ses:CreateConfigurationSet",
+        "ses:GetConfigurationSet",
+        "ses:CreateConfigurationSetEventDestination",
+        "ses:GetConfigurationSetEventDestinations",
+        "ses:ListDedicatedIpPools",
+        "ses:GetDedicatedIps"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "EmailEvents",
+      "Effect": "Allow",
+      "Action": [
+        "sns:CreateTopic",
+        "sns:GetTopicAttributes",
+        "sns:SetTopicAttributes"
+      ],
+      "Resource": "arn:aws:sns:*:*:*-ses-events"
+    },
+    {
+      "Sid": "NeverDestroy",
+      "Effect": "Deny",
+      "Action": [
+        "s3:Delete*",
+        "iam:Delete*",
+        "ses:Delete*",
+        "sns:Delete*",
+        "iam:AttachRolePolicy",
+        "iam:AttachGroupPolicy",
+        "iam:CreateRole",
+        "iam:CreatePolicy*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
