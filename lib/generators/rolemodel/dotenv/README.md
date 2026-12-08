@@ -40,7 +40,7 @@ The generator writes a new `config/database.yml`. A new Rails app already has on
 
 If the app uses Solid Cache, Solid Queue or Solid Cable, the new file has a production database for each one, as a new Rails app does.
 
-If you answer `n` to keep your file, the generator prints a request to paste into your AI coding agent. The request uses the `database-config` skill from [RoleModel/skills](https://github.com/RoleModel/skills). The skill changes your file to match the new one, and keeps your app's own settings.
+If you answer `n` to keep your file, the generator prints a request to paste into your AI coding agent. The request uses the `app-config` skill from [RoleModel/skills](https://github.com/RoleModel/skills). The skill changes your file to match the new one, and keeps your app's own settings.
 
 ## Connect to a different database server
 
@@ -165,6 +165,8 @@ If the app has `env.rb` or `.env_overrides.rb`:
      ```
 
   4. Delete `env.rb`, and commit the deletion. Then delete your own copy of `.env_overrides.rb`.
+
+To have an AI coding agent do steps 2 to 4, ask it to use the `app-config` skill from [RoleModel/skills](https://github.com/RoleModel/skills).
 
 If the app prints this warning when it starts in development or test, your computer still has a `.env_overrides.rb` file, and the app no longer reads it:
 
