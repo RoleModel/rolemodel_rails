@@ -4,6 +4,9 @@ module Rolemodel
   class DotenvGenerator < GeneratorBase
     source_root File.expand_path('templates', __dir__)
 
+    # `require './env'` or `require_relative '../env'`, and one blank line after it.
+    ENV_RB_REQUIRE = %r{^[ \t]*require(?:_relative)?[ \t(]+['"](?:\.{1,2}/)?env(?:\.rb)?['"]\)?[ \t]*\n(?:[ \t]*\n)?}
+
     def install_dotenv
       say 'Installing dotenv', :green
 
@@ -38,6 +41,18 @@ module Rolemodel
       return unless Dir.exist?(File.join(destination_root, 'spec'))
 
       copy_file 'spec/lib/env_value_spec.rb'
+    end
+
+    # Older RoleModel apps load env.rb from config/application.rb, and env.rb loads
+    # .env_overrides.rb. dotenv and .env.local replace both, so stop loading env.rb.
+    def stop_loading_env_rb
+      return unless File.read(File.join(destination_root, 'config/application.rb')).match?(ENV_RB_REQUIRE)
+
+      gsub_file 'config/application.rb', ENV_RB_REQUIRE, ''
+      return unless File.exist?(File.join(destination_root, 'env.rb'))
+
+      say_status :todo, 'config/application.rb no longer loads env.rb, so the app can fail to start until ' \
+                        'you move its values. See "Move from env.rb" in the rolemodel:dotenv README.', :yellow
     end
 
     # .env_overrides.rb is ignored by Git, so it stays on a developer's machine after the app
