@@ -63,5 +63,10 @@ module Rolemodel
       say "\nWhen you're ready to deploy, point your coding agent at the deploy-app skill:", :green
       say File.expand_path('templates/deploy-app/SKILL.md', __dir__), :yellow
     end
+
+    def show_aws_setup_skill_path
+      say "\nFor S3 uploads or SES mail, point your coding agent at the aws-setup skill:", :green
+      say File.expand_path('templates/aws-setup/SKILL.md', __dir__), :yellow
+    end
   end
 end

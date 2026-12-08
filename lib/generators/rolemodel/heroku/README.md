@@ -25,3 +25,17 @@ Papertrail), and creates the GitHub `Staging` environment with the
 `HEROKU_APP_NAME`/`HEROKU_APP_URL` variables the deploy workflow consumes. The skill is
 LLM-agnostic (Agent Skills format). Requires the Heroku CLI, the GitHub CLI, and the Sentry
 MCP server.
+
+## Setting up AWS
+
+The `aws-setup` skill ships beside `deploy-app` the same way:
+
+```sh
+$(bundle show rolemodel-rails)/lib/generators/rolemodel/heroku/templates/aws-setup/SKILL.md
+```
+
+It walks you through creating the client's AWS account, then runs an `aws-setup` script
+that makes a private S3 bucket per environment for Active Storage, an SES domain with the DNS
+records the client needs, and a billing-only login for the client. The script does a dry run
+unless you pass `--apply`, never deletes anything, and writes keys to `~/.aws-setup` instead of
+printing them. Requires the AWS CLI and Ruby.
