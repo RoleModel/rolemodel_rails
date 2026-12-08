@@ -12,6 +12,7 @@
 #   EnvValue.string('ENCRYPTION_KEY', default: 'dev-key', production: nil)
 #   EnvValue.array('REPORT_EMAILS', default: %w[someone@example.com])
 #   EnvValue.boolean('FEATURE_ON', default: true)
+#   EnvValue.integer('WEB_CONCURRENCY', default: 2) # raises ArgumentError unless a whole number
 module EnvValue
   ENVIRONMENTS = %i[development test staging production local default].freeze
   TRUE_WORDS = %w[true t 1 yes y on enabled].freeze
@@ -52,6 +53,14 @@ module EnvValue
     return false if FALSE_WORDS.include?(value)
 
     raise ArgumentError, "#{key} must be one of #{(TRUE_WORDS + FALSE_WORDS).join(', ')}, not #{value.inspect}"
+  end
+
+  def integer(key, **defaults, &)
+    value = read(key)
+    return fallback(defaults, &) unless value
+
+    Integer(value.strip, 10, exception: false) ||
+      raise(ArgumentError, "#{key} must be a whole number, not #{value.inspect}")
   end
 
   def read(key)
