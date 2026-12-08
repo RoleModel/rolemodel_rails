@@ -54,12 +54,20 @@ run() { if $APPLY; then "$@" >/dev/null; else say "would run: $*"; fi; }
 
 [ -n "${AWS_PROFILE:-}" ] || die "Set AWS_PROFILE to the project's provisioning profile."
 
+# AWS shows a new secret only once, so check there's somewhere to save it before making one.
+if $APPLY && ! (umask 077 && mkdir -p "$OUT_DIR" && [ -w "$OUT_DIR" ]) 2>/dev/null; then
+  die "Can't write to $OUT_DIR. Fix it or set AWS_SETUP_OUT, then re-run; nothing was changed."
+fi
+
 account_id() { aws sts get-caller-identity --query Account --output text; }
 
 write_env() {
   local file="$OUT_DIR/$1.env"
   shift
-  (umask 077 && mkdir -p "$OUT_DIR" && printf '%s\n' "$@" >>"$file")
+  if ! (umask 077 && mkdir -p "$OUT_DIR" && printf '%s\n' "$@" >>"$file"); then
+    die "Couldn't save to $file, and AWS won't show this secret again. Have an account admin" \
+      "delete the access key (or reset the console password) just made in IAM, then re-run."
+  fi
   say "Wrote credentials to $file. Move them to 1Password and the app's config, then delete the file."
 }
 
@@ -82,7 +90,8 @@ new_key() {
   local user=$1 count
   count=$(aws iam list-access-keys --user-name "$user" --query 'length(AccessKeyMetadata)' --output text 2>/dev/null || echo 0)
   if [ "$count" != 0 ]; then
-    say "$user already has an access key; not making another."
+    say "$user already has an access key; not making another. If its secret was never saved," \
+      "have an account admin delete that key in IAM, then re-run."
   elif ! $APPLY; then
     say "would create an access key for $user"
   else
