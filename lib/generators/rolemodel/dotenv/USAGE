@@ -12,5 +12,5 @@ Example:
     This will change:
         Gemfile (adds dotenv to the development and test groups)
         config/application.rb (requires lib/env_value, warns about a leftover .env_overrides.rb)
-        config/database.yml (reads DB_HOST, DB_PORT, POSTGRES_USER and POSTGRES_PASSWORD)
+        config/database.yml (replaced, after asking, with one that reads its settings from ENV)
         .gitignore (ignores /.env*)

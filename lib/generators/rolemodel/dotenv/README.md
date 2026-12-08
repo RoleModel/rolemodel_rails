@@ -16,7 +16,7 @@ bin/rails generate rolemodel:dotenv
   - `/.env*` in `.gitignore`, so Git never commits your local values. New Rails apps already ignore it.
   - `lib/env_value.rb`, required from `config/application.rb`.
   - `spec/lib/env_value_spec.rb`, when the app has a `spec` folder.
-  - Database settings in `config/database.yml` that come from ENV. See [Connect to a different database server](#connect-to-a-different-database-server).
+  - A new `config/database.yml` that reads its settings from ENV. See [Connect to a different database server](#connect-to-a-different-database-server).
   - A warning in development and test when `.env_overrides.rb` still exists. See [Move from `env.rb`](#move-from-envrb).
 
 ## Put a local value in `.env.local`
@@ -33,11 +33,19 @@ To copy values from a Heroku app, run `heroku config -s -a <app>`. It prints `KE
 
 The dotenv gem loads `.env.local` in development. Tests don't read `.env.local`, so a test run never depends on your machine. Put a value that tests need in `.env.test`, or give it a `local:` or `default:` value (see [Defaults for each environment](#defaults-for-each-environment)). Production reads its values from the host, for example Heroku config vars.
 
+## The generator replaces `config/database.yml`
+
+The generator writes a new `config/database.yml`. A new Rails app already has one, so the generator asks before it overwrites it. Type `d` to see the changes first. With no terminal, for example when an agent runs the generator, it overwrites the file without asking. To see what changed, run `git diff config/database.yml`.
+
+If the app uses Solid Cache, Solid Queue or Solid Cable, the new file has a production database for each one, as a new Rails app does.
+
+If you answer `n` to keep your file, the generator prints a request to paste into your AI coding agent. The request uses the `database-config` skill from [RoleModel/skills](https://github.com/RoleModel/skills). The skill changes your file to match the new one, and keeps your app's own settings.
+
 ## Connect to a different database server
 
 If PostgreSQL runs on your computer with its usual settings, leave `DB_HOST`, `DB_PORT`, `POSTGRES_USER` and `POSTGRES_PASSWORD` unset. The app connects the way a new Rails app does: through the local socket on port 5432, as your computer's user.
 
-For PostgreSQL in Docker, put the user and password in `.env.local`. Add the port if it isn't 5432. When `POSTGRES_USER` is set, the app connects to `localhost` over TCP instead of the local socket:
+For PostgreSQL in Docker, put the user and password in `.env.local`. Add the port if it isn't 5432:
 
 ```
 POSTGRES_USER=postgres
@@ -45,53 +53,28 @@ POSTGRES_PASSWORD=password
 DB_PORT=5433
 ```
 
+Setting `POSTGRES_USER` makes the app connect to `localhost` over TCP instead of the local socket.
+
 For a database server on another computer, also set `DB_HOST`:
 
 ```
 DB_HOST=db.example.com
 ```
 
-You don't need to change production. In production, the `username:` and `password:` lines in the `production:` block take the place of `POSTGRES_USER` and `POSTGRES_PASSWORD`. On Heroku, `DATABASE_URL` takes the place of all four keys.
-
-### What the generator changes in `config/database.yml`
-
-It adds these lines to the `default:` block. Every environment that starts with `<<: *default` gets them:
-
-```yaml
-host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
-port: <%= EnvValue.string('DB_PORT') %>
-username: <%= EnvValue.quoted_string('POSTGRES_USER') %>
-password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
-```
-
-If `config/database.yml` has no `default: &default` block, the generator changes nothing in it and prints a message. Add the lines by hand.
-
-If your `test:` block has these lines from an older `rolemodel:github`, the generator removes them. The test database then uses `DB_HOST` like every other environment:
-
-```yaml
-<% if ENV.has_key?("POSTGRES_USER") %>
-username: <%= ENV.fetch("POSTGRES_USER") %>
-password: <%= ENV.fetch("POSTGRES_PASSWORD") { nil } %>
-host: localhost
-<% end %>
-```
+On Heroku, you don't need to set anything. Heroku sets `DATABASE_URL`, and it takes the place of all four keys. When you deploy somewhere other than Heroku, set `DATABASE_URL`, or set `DB_HOST`, `POSTGRES_USER` and `POSTGRES_PASSWORD`.
 
 ### Connections and timeouts
 
-The generator also sets the connection pool and some timeouts in the `default:` block:
+`config/database.yml` also reads these keys to set the connection pool and timeouts in every environment:
 
 | ENV key | Setting | When unset |
 |---|---|---|
-| `DB_POOL` | `max_connections`. Files made before Rails 8.1 call it `pool`, and Rails 8.1 reads both. | `RAILS_MAX_THREADS` plus 2, or 7 when that is unset too. The 2 extra connections are for background threads such as GoodJob's. Set `DB_POOL` only if you see "could not obtain a connection from the pool" errors. |
+| `DB_POOL` | `max_connections`, the most connections that each process opens. | `RAILS_MAX_THREADS` plus 2, or 7 when that is unset too. The 2 extra connections are for background threads such as GoodJob's. Set `DB_POOL` only if you see "could not obtain a connection from the pool" errors. |
 | `DB_CONNECT_TIMEOUT` | Seconds to wait while opening a new connection to PostgreSQL. Use a whole number. | `15` |
-| `DB_STATEMENT_TIMEOUT` | Longest time one SQL statement can run. Use a PostgreSQL duration such as `30s` or `5min`. A bare number means milliseconds. | `15s`. PostgreSQL cancels a statement that runs longer, and Rails raises `ActiveRecord::QueryCanceled`. That stops one bad query from tying up a connection. |
+| `DB_STATEMENT_TIMEOUT` | Longest time one SQL statement can run. Use a PostgreSQL duration such as `30s` or `5min`. A bare number means milliseconds. | `15s`. PostgreSQL cancels a statement that runs longer, and Rails raises `ActiveRecord::QueryCanceled`. |
 | `DB_LOCK_TIMEOUT` | Longest time a statement waits for a lock. Use a duration, as for `DB_STATEMENT_TIMEOUT`. | `10s` |
 
-The generator changes the pool line only if it still has the value a new Rails app gives it. If you set your own pool size, it stays.
-
-If the `default:` block already has a `variables:` map, the generator adds `statement_timeout` and `lock_timeout` to it instead of adding a second map.
-
-If a migration or import that you commit always needs more time, raise the statement timeout for its transaction in the code:
+If a migration or import in your code fails with `ActiveRecord::QueryCanceled` every time it runs, raise the statement timeout for its transaction:
 
 ```ruby
 ApplicationRecord.transaction do

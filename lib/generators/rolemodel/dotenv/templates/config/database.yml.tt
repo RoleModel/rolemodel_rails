@@ -1,0 +1,50 @@
+# PostgreSQL. Versions 9.5 and up are supported.
+#
+# Every connection setting comes from ENV. Leave a setting unset and PostgreSQL uses
+# its own default: the local socket, port 5432 and the user you log in as.
+# DATABASE_URL, when it is set, wins over everything here.
+#
+# See https://github.com/RoleModel/rolemodel_rails/tree/master/lib/generators/rolemodel/dotenv#connect-to-a-different-database-server
+#
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  # A password needs a TCP connection, so the host is localhost when POSTGRES_USER is set.
+  host: <%%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
+  port: <%%= EnvValue.string('DB_PORT') %>
+  username: <%%= EnvValue.quoted_string('POSTGRES_USER') %>
+  password: <%%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
+  connect_timeout: <%%= EnvValue.string('DB_CONNECT_TIMEOUT', default: '15') %>
+  # Two more connections than threads, for background threads such as GoodJob's.
+  max_connections: <%%= EnvValue.string('DB_POOL') { EnvValue.string('RAILS_MAX_THREADS', default: '5').to_i + 2 } %>
+  variables:
+    statement_timeout: <%%= EnvValue.string('DB_STATEMENT_TIMEOUT', default: '15s') %>
+    lock_timeout: <%%= EnvValue.string('DB_LOCK_TIMEOUT', default: '10s') %>
+
+development:
+  <<: *default
+  database: <%= app_name %>_development
+
+# Warning: The database defined as "test" will be erased and
+# re-generated from your development database when you run "rake".
+# Do not set this db to the same as development or production.
+test:
+  <<: *default
+  database: <%= app_name %>_test
+
+<%- if solid_databases.empty? -%>
+production:
+  <<: *default
+  database: <%= app_name %>_production
+<%- else -%>
+production:
+  primary: &primary_production
+    <<: *default
+    database: <%= app_name %>_production
+<%- solid_databases.each do |name| -%>
+  <%= name %>:
+    <<: *primary_production
+    database: <%= app_name %>_production_<%= name %>
+    migrations_paths: db/<%= name %>_migrate
+<%- end -%>
+<%- end -%>
