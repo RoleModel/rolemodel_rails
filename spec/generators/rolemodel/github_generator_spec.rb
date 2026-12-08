@@ -13,6 +13,8 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
 
   before do
     allow_any_instance_of(described_class).to receive(:`).and_return(tags_fixture)
+    # The rolemodel:dotenv this runs would `bundle add dotenv`, which takes about a second.
+    allow(Bundler).to receive(:with_original_env)
     run_generators(command_options)
   end
 
