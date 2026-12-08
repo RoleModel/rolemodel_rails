@@ -109,6 +109,27 @@ RSpec.describe EnvValue do
     end
   end
 
+  describe '.integer' do
+    it 'reads a whole number' do
+      ENV[key] = ' 3 '
+
+      expect(described_class.integer(key, default: 1)).to eq 3
+    end
+
+    it 'falls back to the default when the key is missing' do
+      ENV[key] = nil
+
+      expect(described_class.integer(key, default: 2)).to eq 2
+    end
+
+    it 'rejects a value that is not a whole number, naming the key' do
+      ENV[key] = 'two'
+
+      expect { described_class.integer(key, default: 2) }
+        .to raise_error(ArgumentError, 'ENV_VALUE_SPEC must be a whole number, not "two"')
+    end
+  end
+
   describe 'defaults per environment' do
     before { ENV[key] = nil }
 
