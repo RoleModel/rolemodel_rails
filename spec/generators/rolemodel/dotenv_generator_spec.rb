@@ -75,7 +75,7 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
         expect(content).not_to include("\n\n\n")
         expect(content).to include("warn '.env_overrides.rb is no longer loaded.")
       end
-      expect(output).to include('config/application.rb no longer loads env.rb.')
+      expect(output).to include('config/application.rb no longer loads env.rb, so the app can fail to start')
     end
 
     it 'also removes require_relative, and says nothing when env.rb is gone' do
