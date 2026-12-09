@@ -6,11 +6,13 @@
 #
 #   EnvValue.string('DEFAULT_URL') { 'http://localhost:3000' }
 #   EnvValue.string('API_CLIENT_ID', local: 'dev-client-id')
+#   EnvValue.quoted_string('POSTGRES_PASSWORD') # for ERB in a YAML file
 #   EnvValue.string!('FROM') # raises KeyError when unset, ArgumentError when blank
 #   EnvValue.url('DEFAULT_URL') # raises ArgumentError without a scheme and host
 #   EnvValue.string('ENCRYPTION_KEY', default: 'dev-key', production: nil)
 #   EnvValue.array('REPORT_EMAILS', default: %w[someone@example.com])
 #   EnvValue.boolean('FEATURE_ON', default: true)
+#   EnvValue.integer('WEB_CONCURRENCY', default: 2) # raises ArgumentError unless a whole number
 module EnvValue
   ENVIRONMENTS = %i[development test staging production local default].freeze
   TRUE_WORDS = %w[true t 1 yes y on enabled].freeze
@@ -20,6 +22,12 @@ module EnvValue
 
   def string(key, **defaults, &)
     read(key) || fallback(defaults, &)
+  end
+
+  # The value in double quotes, for ERB in a YAML file such as config/database.yml. YAML then
+  # reads `01234` or `abc #def` as typed. nil when unset, which YAML reads as no value.
+  def quoted_string(key, **defaults, &)
+    string(key, **defaults, &)&.to_json
   end
 
   def string!(key)
@@ -45,6 +53,14 @@ module EnvValue
     return false if FALSE_WORDS.include?(value)
 
     raise ArgumentError, "#{key} must be one of #{(TRUE_WORDS + FALSE_WORDS).join(', ')}, not #{value.inspect}"
+  end
+
+  def integer(key, **defaults, &)
+    value = read(key)
+    return fallback(defaults, &) unless value
+
+    Integer(value.strip, 10, exception: false) ||
+      raise(ArgumentError, "#{key} must be a whole number, not #{value.inspect}")
   end
 
   def read(key)

@@ -24,17 +24,5 @@ module Rolemodel
 
       say '👉 See CODEOWNERS file for important instructions.', %i[bold red on_blue]
     end
-
-    def update_database_yml_for_ci
-      insert_into_file 'config/database.yml', after: /database: .*_test.*\n/ do
-        optimize_indentation <<~YML, 2
-          <% if ENV.has_key?("POSTGRES_USER") %>
-          username: <%= ENV.fetch("POSTGRES_USER") %>
-          password: <%= ENV.fetch("POSTGRES_PASSWORD") { nil } %>
-          host: localhost
-          <% end %>
-        YML
-      end
-    end
   end
 end
