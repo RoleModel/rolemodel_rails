@@ -1,6 +1,6 @@
 # Views are Slim; forms are simple_form
 
-Templates are Slim. Build every form with `simple_form_for`, `simple_fields_for` for nested attributes, and `f.association` for `belongs_to` selects. Reach for the custom inputs in `app/inputs/` before adding one.
+Templates are Slim. Build every form with `simple_form_for`, `simple_fields_for` for nested attributes, and `f.association` for `belongs_to` selects. Name a nested builder `ff`, and one level deeper `fff`, so its depth reads at a glance and its record stays `ff.object`. Reach for the custom inputs in `app/inputs/` before adding one.
 
 Every input option earns its place: drop options that restate a default. A `label_method` repeated across forms becomes `to_label` on the model; an option every input of a type needs becomes a custom input or wrapper.
 
