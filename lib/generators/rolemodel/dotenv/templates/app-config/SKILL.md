@@ -36,7 +36,13 @@ This skill changes an older app to match. Move all the settings in one change. T
      [ -d spec ] && { diff -q "$T/spec/lib/env_value_spec.rb" spec/lib/env_value_spec.rb || cp "$T/spec/lib/env_value_spec.rb" spec/lib/env_value_spec.rb; }
      ```
 4. If this computer has `.env_overrides.rb`, move each `ENV['KEY'] ||= 'value'` line to `.env.local` as `KEY=value`, then delete `.env_overrides.rb`. Git ignores both files, so the values stay on this computer. Do this before item 6. While `.env_overrides.rb` exists, `env.rb` loads it, so item 6 would save this computer's own values instead of the shared ones.
-5. Run the whole test suite, and save the list of failing specs. Step 4 compares against it, so you can tell a failure that the change caused from one that was there before.
+5. Run the whole test suite, and save the list of failing specs. Step 4 compares against it, so you can tell a failure that the change caused from one that was there before. Right now every spec fails: the generator stopped loading `env.rb`, and the app needs its values to start. If `env.rb` is still there, load it for this run only:
+
+   ```sh
+   RUBYOPT=-r./env bundle exec rspec
+   ```
+
+   If part of the suite can't run on this computer, such as system specs that need built JavaScript, leave that part out of this run and out of the run in Step 4, and say so in the Step 5 report.
 6. Do "Before you change anything" in `references/database.md`. It saves what Rails reads now, for the check in Step 4. Do it before Step 1, while `env.rb` is still there.
 
 ## Step 1: Read every setting with EnvValue
@@ -84,7 +90,13 @@ For each `ENV['KEY'] ||= 'value'` line in `env.rb`:
 
 - A key that Rails or a gem reads by name, not app code: an `EnvValue` default does not reach it. Ask the user where it goes.
 
-Then delete `env.rb`. If a file still loads `env.rb`, remove that line. Keep the lines that name `.env_overrides.rb`, such as the generator's warning in `config/application.rb` and the entries in `.gitignore`. A teammate who still has the file then sees the warning, and Git still ignores the file, so they can't commit it by mistake.
+Then delete `env.rb`. If a file still loads `env.rb`, remove that line. Keep the lines that name `.env_overrides.rb`, for a teammate who still has the file:
+
+- The generator's warning in `config/application.rb`, so they see that the file is no longer loaded.
+- The entries in `.gitignore`, so they can't commit the file by mistake.
+- A script that copies the file, such as one that sets up a worktree, so their copy still reaches a new worktree. If the script fails when the file is missing, make it skip the file.
+
+Change each doc that tells people to put a value in `.env_overrides.rb`. Make it say `.env.local`, with a `KEY=value` line.
 
 ## Step 3: Change the database settings
 
