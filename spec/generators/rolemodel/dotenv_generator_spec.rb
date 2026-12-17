@@ -148,10 +148,9 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       expect(config.values_at('username', 'password')).to eq ['01234', 'abc #def']
     end
 
-    it 'adds a production database for each Solid gem the app uses' do
-      FileUtils.touch(File.join(destination_root, 'config/cache.yml'))
-      FileUtils.touch(File.join(destination_root, 'config/queue.yml'))
-      File.write(File.join(destination_root, 'config/cable.yml'), "production:\n  adapter: solid_cable\n")
+    it 'adds a production database for each Solid gem in Gemfile.lock' do
+      gems = %w[solid_cable solid_cache solid_queue].map { "    #{it} (1.0.0)\n" }.join
+      File.write(File.join(destination_root, 'Gemfile.lock'), gems, mode: 'a')
 
       run_generators
 
@@ -162,6 +161,14 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
         'migrations_paths' => 'db/queue_migrate',
         'adapter' => 'postgresql'
       )
+    end
+
+    it 'ignores a Solid config file when the app does not use the gem' do
+      FileUtils.touch(File.join(destination_root, 'config/queue.yml'))
+
+      run_generators
+
+      expect(render_database_yml({}, 'production').keys).not_to include('queue')
     end
 
     it 'keeps the file, and says how to update it, when the user does not overwrite it' do

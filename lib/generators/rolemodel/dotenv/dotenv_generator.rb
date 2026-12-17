@@ -46,9 +46,9 @@ module Rolemodel
     # Older RoleModel apps load env.rb from config/application.rb, and env.rb loads
     # .env_overrides.rb. dotenv and .env.local replace both, so stop loading env.rb.
     def stop_loading_env_rb
-      return unless File.read(File.join(destination_root, 'config/application.rb')).match?(ENV_RB_REQUIRE)
-
-      gsub_file 'config/application.rb', ENV_RB_REQUIRE, ''
+      if File.read(File.join(destination_root, 'config/application.rb')).match?(ENV_RB_REQUIRE)
+        gsub_file 'config/application.rb', ENV_RB_REQUIRE, ''
+      end
       return unless File.exist?(File.join(destination_root, 'env.rb'))
 
       say_status :todo, 'config/application.rb no longer loads env.rb, so the app can fail to start until ' \
@@ -91,14 +91,14 @@ module Rolemodel
       Rails.application.class.module_parent_name.underscore
     end
 
-    # Solid Cache, Solid Queue and Solid Cable each need their own production database.
+    # Solid Cache, Solid Queue and Solid Cable each need their own production database. Check
+    # Gemfile.lock, not config/*.yml: apps that dropped a Solid gem can still have its file.
     def solid_databases
-      cable_yml = File.join(destination_root, 'config/cable.yml')
-      {
-        'cache' => File.exist?(File.join(destination_root, 'config/cache.yml')),
-        'queue' => File.exist?(File.join(destination_root, 'config/queue.yml')),
-        'cable' => File.exist?(cable_yml) && File.read(cable_yml).include?('solid_cable')
-      }.select { |_name, used| used }.keys
+      @solid_databases ||= begin
+        lockfile = File.join(destination_root, 'Gemfile.lock')
+        gems = File.exist?(lockfile) ? File.read(lockfile) : ''
+        %w[cache queue cable].select { gems.match?(/^\s+solid_#{it} \(/) }
+      end
     end
   end
 end
