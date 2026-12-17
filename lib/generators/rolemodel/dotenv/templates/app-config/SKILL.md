@@ -90,13 +90,15 @@ For each `ENV['KEY'] ||= 'value'` line in `env.rb`:
 
 - A key that Rails or a gem reads by name, not app code: an `EnvValue` default does not reach it. Ask the user where it goes.
 
-Then delete `env.rb`. If a file still loads `env.rb`, remove that line. Keep the lines that name `.env_overrides.rb`, for a teammate who still has the file:
+Then delete `env.rb`. If a file still loads `env.rb`, remove that line. Keep these two lines that name `.env_overrides.rb`, for a teammate who still has the file:
 
 - The generator's warning in `config/application.rb`, so they see that the file is no longer loaded.
 - The entries in `.gitignore`, so they can't commit the file by mistake.
-- A script that copies the file, such as one that sets up a worktree, so their copy still reaches a new worktree. If the script fails when the file is missing, make it skip the file.
 
-Change each doc that tells people to put a value in `.env_overrides.rb`. Make it say `.env.local`, with a `KEY=value` line.
+Change these lines, because the app now reads `.env.local`:
+
+- A script that copies `.env_overrides.rb`, such as one that sets up a worktree: make it copy `.env.local` instead. If the script fails when `.env.local` is missing, make it skip the file.
+- A doc that tells people to put a value in `.env_overrides.rb`: make it say `.env.local`, with a `KEY=value` line.
 
 ## Step 3: Change the database settings
 
