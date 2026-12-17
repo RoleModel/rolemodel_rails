@@ -82,6 +82,43 @@ RSpec.describe EnvValue do
     end
   end
 
+  describe 'the other bang methods' do
+    it 'read the value as the method without the bang does' do
+      ENV[key] = '42'
+      expect(described_class.integer!(key)).to eq 42
+      expect(described_class.quoted_string!(key)).to eq '"42"'
+
+      ENV[key] = 'Yes'
+      expect(described_class.boolean!(key)).to be true
+
+      ENV[key] = 'https://example.test'
+      expect(described_class.url!(key)).to eq 'https://example.test'
+
+      ENV[key] = 'a, b'
+      expect(described_class.array!(key)).to eq %w[a b]
+    end
+
+    it 'raise KeyError when the key is missing and ArgumentError when it is blank' do
+      %i[quoted_string! url! array! boolean! integer!].each do |method|
+        ENV[key] = nil
+        expect { described_class.public_send(method, key) }.to raise_error(KeyError, /ENV_VALUE_SPEC/)
+
+        ENV[key] = ' '
+        expect { described_class.public_send(method, key) }.to raise_error(ArgumentError, 'ENV_VALUE_SPEC is blank')
+      end
+    end
+
+    it 'reject a value that is not valid, naming the key' do
+      ENV[key] = 'two'
+      expect { described_class.integer!(key) }.to raise_error(ArgumentError, /ENV_VALUE_SPEC must be a whole number/)
+      expect { described_class.boolean!(key) }.to raise_error(ArgumentError, /ENV_VALUE_SPEC must be one of/)
+      expect { described_class.url!(key) }.to raise_error(ArgumentError, /ENV_VALUE_SPEC must be a full URL/)
+
+      ENV[key] = ', ,'
+      expect { described_class.array!(key) }.to raise_error(ArgumentError, 'ENV_VALUE_SPEC has no items')
+    end
+  end
+
   describe '.url' do
     it 'reads a full URL' do
       ENV[key] = 'https://example.test'
