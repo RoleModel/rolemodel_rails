@@ -53,7 +53,7 @@ module Rolemodel
 
       say_status :todo, 'config/application.rb no longer loads env.rb, so the app can fail to start until ' \
                         'you move its values. See "Move from env.rb" in the rolemodel:dotenv README, ' \
-                        'or ask your agent: "Use the app-config skill."', :yellow
+                        "or #{app_config_request}", :yellow
     end
 
     # .env_overrides.rb is ignored by Git, so it stays on a developer's machine after the app
@@ -75,11 +75,17 @@ module Rolemodel
       template 'config/database.yml'
       return if File.read(File.join(destination_root, 'config/database.yml')).include?("EnvValue.string('DB_HOST')")
 
-      say_status :skip, 'config/database.yml was kept. To bring it and the other app settings in line, ' \
-                        'ask your agent: "Use the app-config skill."', :yellow
+      say_status :skip,
+                 "config/database.yml was kept. To bring it and the other app settings in line, #{app_config_request}",
+                 :yellow
     end
 
     private
+
+    # The app-config skill ships in this gem, so the request names its full path.
+    def app_config_request
+      %(ask your agent: "Use the app-config skill at #{File.expand_path('templates/app-config/SKILL.md', __dir__)}")
+    end
 
     def app_name
       Rails.application.class.module_parent_name.underscore

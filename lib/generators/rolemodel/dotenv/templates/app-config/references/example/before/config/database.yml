@@ -1,0 +1,43 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= WidgetShop.database_pool_size %>
+  connect_timeout: <%= ENV.fetch('DB_CONNECT_TIMEOUT', 15).to_i %>
+  username: <%= ENV.fetch('DATABASE_USER') { 'postgres' } %>
+  password: <%= ENV.fetch('POSTGRES_PASSWORD') { nil } %>
+  host: <%= ENV.fetch('DATABASE_HOST') { 'localhost' } %>
+  variables:
+    statement_timeout: 15s
+    lock_timeout: 10s
+
+development:
+  primary:
+    <<: *default
+    database: widget_shop_development
+  reports:
+    <<: *default
+    database: widget_shop_development_reports
+    migrations_paths: db/reports_migrate
+
+test:
+  primary:
+    <<: *default
+    database: widget_shop_test<%= ENV['TEST_ENV_NUMBER'] %>
+    <% if ENV.has_key?("POSTGRES_USER") %>
+    username: <%= ENV.fetch("POSTGRES_USER") %>
+    password: <%= ENV.fetch("POSTGRES_PASSWORD") { nil } %>
+    host: localhost
+    <% end %>
+  reports:
+    <<: *default
+    database: widget_shop_test_reports<%= ENV['TEST_ENV_NUMBER'] %>
+    migrations_paths: db/reports_migrate
+
+production:
+  primary:
+    <<: *default
+    url: <%= ENV['DATABASE_URL'] %>
+  reports:
+    <<: *default
+    url: <%= ENV['REPORTS_DATABASE_URL'] %>
+    migrations_paths: db/reports_migrate

@@ -171,7 +171,10 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       output = run_generators.values.first
 
       expect(File.read(database_yml)).to eq before
-      expect(output).to include('ask your agent: "Use the app-config skill."')
+      skill = output[%r{Use the app-config skill at (\S+/SKILL\.md)"}, 1]
+      expect(skill).to end_with('rolemodel/dotenv/templates/app-config/SKILL.md')
+      expect(File).to exist(skill)
+      assert_no_file '.claude/skills/app-config/SKILL.md'
     end
   end
 

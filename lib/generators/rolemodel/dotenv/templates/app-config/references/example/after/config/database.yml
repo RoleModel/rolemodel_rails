@@ -1,0 +1,49 @@
+# PostgreSQL. Versions 9.5 and up are supported.
+#
+# Every connection setting comes from ENV. Leave a setting unset and PostgreSQL uses
+# its own default: the local socket, port 5432 and the user you log in as.
+# DATABASE_URL, when it is set, wins over everything here.
+#
+# See https://github.com/RoleModel/rolemodel_rails/tree/master/lib/generators/rolemodel/dotenv#connect-to-a-different-database-server
+#
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  # A password needs a TCP connection, so the host is localhost when POSTGRES_USER is set.
+  host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
+  port: <%= EnvValue.string('DB_PORT') %>
+  username: <%= EnvValue.quoted_string('POSTGRES_USER') %>
+  password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
+  connect_timeout: <%= EnvValue.integer('DB_CONNECT_TIMEOUT', default: 15) %>
+  # Two more connections than threads, for background threads such as GoodJob's.
+  max_connections: <%= EnvValue.integer('DB_POOL') { EnvValue.integer('RAILS_MAX_THREADS', default: 5) + 2 } %>
+  variables:
+    statement_timeout: <%= EnvValue.string('DB_STATEMENT_TIMEOUT', default: '15s') %>
+    lock_timeout: <%= EnvValue.string('DB_LOCK_TIMEOUT', default: '10s') %>
+
+development:
+  primary:
+    <<: *default
+    database: widget_shop_development
+  reports:
+    <<: *default
+    database: widget_shop_development_reports
+    migrations_paths: db/reports_migrate
+
+test:
+  primary:
+    <<: *default
+    database: widget_shop_test<%= ENV['TEST_ENV_NUMBER'] %>
+  reports:
+    <<: *default
+    database: widget_shop_test_reports<%= ENV['TEST_ENV_NUMBER'] %>
+    migrations_paths: db/reports_migrate
+
+production:
+  primary:
+    <<: *default
+    url: <%= ENV['DATABASE_URL'] %>
+  reports:
+    <<: *default
+    url: <%= ENV['REPORTS_DATABASE_URL'] %>
+    migrations_paths: db/reports_migrate
