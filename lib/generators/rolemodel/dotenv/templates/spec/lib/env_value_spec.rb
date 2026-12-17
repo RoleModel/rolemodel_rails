@@ -46,6 +46,22 @@ RSpec.describe EnvValue do
     end
   end
 
+  describe '.quoted_string' do
+    it 'quotes the value so YAML reads it as typed' do
+      ['abc #def', '01234', 'secret: suffix', %(it's "quoted")].each do |value|
+        ENV[key] = value
+
+        expect(YAML.safe_load("password: #{described_class.quoted_string(key)}")).to eq('password' => value)
+      end
+    end
+
+    it 'is nil without a value or a default' do
+      ENV[key] = nil
+
+      expect(described_class.quoted_string(key)).to be_nil
+    end
+  end
+
   describe '.string!' do
     it 'reads the value' do
       ENV[key] = '2026-09-01'
@@ -90,6 +106,27 @@ RSpec.describe EnvValue do
       ENV[key] = nil
 
       expect(described_class.url(key)).to be_nil
+    end
+  end
+
+  describe '.integer' do
+    it 'reads a whole number' do
+      ENV[key] = ' 3 '
+
+      expect(described_class.integer(key, default: 1)).to eq 3
+    end
+
+    it 'falls back to the default when the key is missing' do
+      ENV[key] = nil
+
+      expect(described_class.integer(key, default: 2)).to eq 2
+    end
+
+    it 'rejects a value that is not a whole number, naming the key' do
+      ENV[key] = 'two'
+
+      expect { described_class.integer(key, default: 2) }
+        .to raise_error(ArgumentError, 'ENV_VALUE_SPEC must be a whole number, not "two"')
     end
   end
 

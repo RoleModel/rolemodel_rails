@@ -32,16 +32,10 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
     end
   end
 
-  it 'creates ci.yml and updates the database.yml' do
+  it 'creates ci.yml' do
     assert_file '.github/workflows/ci.yml' do |content|
       expect(content).to include('uses: RoleModel/actions/.github/workflows/rails-ci.yml@v5')
       expect(content).to include('playwright: true')
-    end
-
-    assert_file 'config/database.yml' do |content|
-      expect(content).to include('  username: <%= ENV.fetch("POSTGRES_USER") %>')
-      expect(content).to include('  password: <%= ENV.fetch("POSTGRES_PASSWORD") { nil } %>')
-      expect(content).to include('  host: localhost')
     end
   end
 

@@ -1,0 +1,12 @@
+{
+  "name": "widget_shop",
+  "dockerComposeFile": "compose.yaml",
+  "service": "rails-app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "containerEnv": {
+    "DATABASE_HOST": "postgres",
+    "POSTGRES_PASSWORD": "password"
+  },
+  "forwardPorts": [3000],
+  "postCreateCommand": "bin/setup --skip-server"
+}
