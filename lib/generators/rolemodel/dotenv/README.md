@@ -158,11 +158,13 @@ If the app has `env.rb` or `.env_overrides.rb`:
 
   1. Run the generator. After it runs, the app reads neither `env.rb` nor `.env_overrides.rb`, so their values stop working until you finish steps 2 and 3. The generator removes the line in `config/application.rb` that loads `env.rb`, and `env.rb` is what loads `.env_overrides.rb`.
   2. Move each `ENV['KEY'] ||= 'value'` line from `.env_overrides.rb` to `.env.local` as `KEY=value`. Git ignores both files, so these values stay on your computer.
-  3. Don't put the values from `env.rb` in `.env.local`. Git commits `env.rb`, so every developer, test run and CI used its values, and tests and CI don't read `.env.local`. Instead, move each `ENV['KEY'] ||= 'value'` line to an `EnvValue` default, on the line in `config/application.rb` that reads the key. If no line reads it yet, add one (see [Read a setting with `EnvValue`](#read-a-setting-with-envvalue)). Use `local:` for a value that only development and test need, and `default:` when production needs it too:
+  3. Don't put the values from `env.rb` in `.env.local`. Git commits `env.rb`, so every developer, test run and CI used its values, and tests and CI don't read `.env.local`. Instead, move each `ENV['KEY'] ||= 'value'` line to an `EnvValue` default, on the line in `config/application.rb` that reads the key. If no line reads it yet, add one (see [Read a setting with `EnvValue`](#read-a-setting-with-envvalue)). Use `default:`. `env.rb` set its values in every environment, production too, so a build or host that did not set the key used the `env.rb` value. For example:
 
      ```ruby
-     EnvValue.url('DEFAULT_URL', local: 'http://localhost:3000')
+     EnvValue.url('DEFAULT_URL', default: 'http://localhost:3000')
      ```
+
+     Use `local:` only when you know that every production host and every build sets the key.
 
   4. Delete `env.rb`, and commit the deletion. Then delete your own copy of `.env_overrides.rb`.
 

@@ -35,8 +35,9 @@ This skill changes an older app to match. Move all the settings in one change. T
      diff -q "$T/lib/env_value.rb" lib/env_value.rb || cp "$T/lib/env_value.rb" lib/env_value.rb
      [ -d spec ] && { diff -q "$T/spec/lib/env_value_spec.rb" spec/lib/env_value_spec.rb || cp "$T/spec/lib/env_value_spec.rb" spec/lib/env_value_spec.rb; }
      ```
-4. If this computer has `.env_overrides.rb`, move each `ENV['KEY'] ||= 'value'` line to `.env.local` as `KEY=value`, then delete `.env_overrides.rb`. Git ignores both files, so the values stay on this computer. Do this before item 5. While `.env_overrides.rb` exists, `env.rb` loads it, so item 5 would save this computer's own values instead of the shared ones.
-5. Do "Before you change anything" in `references/database.md`. It saves what Rails reads now, for the check in Step 4. Do it before Step 1, while `env.rb` is still there.
+4. If this computer has `.env_overrides.rb`, move each `ENV['KEY'] ||= 'value'` line to `.env.local` as `KEY=value`, then delete `.env_overrides.rb`. Git ignores both files, so the values stay on this computer. Do this before item 6. While `.env_overrides.rb` exists, `env.rb` loads it, so item 6 would save this computer's own values instead of the shared ones.
+5. Run the whole test suite, and save the list of failing specs. Step 4 compares against it, so you can tell a failure that the change caused from one that was there before.
+6. Do "Before you change anything" in `references/database.md`. It saves what Rails reads now, for the check in Step 4. Do it before Step 1, while `env.rb` is still there.
 
 ## Step 1: Read every setting with EnvValue
 
@@ -57,6 +58,12 @@ Leave these reads:
 - `config/database.yml`. `references/database.md` changes it.
 - Keys that Rails, a gem or the server reads by name, such as `RAILS_ENV`, `RAILS_MAX_THREADS`, `PORT`, `WEB_CONCURRENCY`, `DATABASE_URL`, `REDIS_URL`, `CI` and `TEST_ENV_NUMBER`.
 - Files that run before `config/application.rb`, such as `config/boot.rb`, `config/puma.rb` and the files in `bin/`.
+- Keys that only tests or developer tools read, such as a Playwright or Capybara key in `spec/support`, or a key for a script in `lib/`. The app itself never reads them.
+- Keys that the operating system sets, such as `USER` and `HOME`.
+- Keys whose name is built in code, such as `ENV["BOX_#{scope}_FOLDER_ID"]`. One `config.x` line can't read a name that changes.
+- Keys in files that Rails generated, such as `RAILS_LOG_LEVEL` in `config/environments/production.rb`.
+- Keys in a YAML file that a gem reads, such as `config/blazer.yml` or `config/queue.yml`.
+- `lib/env_value.rb` and its spec. The `rolemodel-rails` gem owns them (item 3 of Before you start copies them in), and they must read ENV directly.
 
 Ask the user about any read that you are not sure of.
 
@@ -69,15 +76,15 @@ For each key that you renamed, change its name everywhere it is set: the `.env*`
 For each `ENV['KEY'] ||= 'value'` line in `env.rb`:
 
 - A database key, such as `POSTGRES_USER` or `DB_HOST`: write down the key and value, and do not move it yet. Step 3 sets it in the devcontainer, CI or each developer's `.env.local` (Step 2 of `references/database.md`).
-- Any other key: give it an `EnvValue` default on the line in `config/application.rb` that reads the key. If no line reads it, ask the user whether the app still needs it. Use `local:` for a value that only development and test need. Use `default:` when production needs it too. When Step 1 renamed the key, use the new name.
+- Any other key: give it an `EnvValue` default on the line in `config/application.rb` that reads the key. If no line reads it, ask the user whether the app still needs it. Use `default:`. `env.rb` set its values in every environment, production too, so anything that did not set the key got the `env.rb` value. That includes builds, such as a Docker image that runs `assets:precompile` with `RAILS_ENV=production`. Use `local:` only when the user confirms that every production host and every build sets the key. When Step 1 renamed the key, use the new name.
 
   ```ruby
-  config.x.default_url = EnvValue.url('DEFAULT_URL', local: 'http://localhost:3000')
+  config.x.default_url = EnvValue.url('DEFAULT_URL', default: 'http://localhost:3000')
   ```
 
 - A key that Rails or a gem reads by name, not app code: an `EnvValue` default does not reach it. Ask the user where it goes.
 
-Then delete `env.rb`. If `config/application.rb` or another file still names `env.rb` or `.env_overrides.rb`, remove that line.
+Then delete `env.rb`. If a file still loads `env.rb`, remove that line. Keep the lines that name `.env_overrides.rb`, such as the generator's warning in `config/application.rb` and the entries in `.gitignore`. A teammate who still has the file then sees the warning, and Git still ignores the file, so they can't commit it by mistake.
 
 ## Step 3: Change the database settings
 
@@ -92,7 +99,7 @@ Do Steps 1 to 3 in `references/database.md`.
    ```
 
 2. Do Step 4 in `references/database.md`.
-3. Run the whole test suite.
+3. Run the whole test suite. Compare the failing specs with the list that you saved before the change. Fix each new failure.
 4. Push, and wait for CI. If CI cannot connect to the database, run `db_config` (from `references/database.md`) with the keys in the CI workflow. Compare the output with the CI file that you saved before the change.
 
 ## Step 5: Report
