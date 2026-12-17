@@ -11,7 +11,7 @@ default: &default
   encoding: unicode
   # A password needs a TCP connection, so the host is localhost when POSTGRES_USER is set.
   host: <%= EnvValue.string('DB_HOST') { 'localhost' if EnvValue.string('POSTGRES_USER') } %>
-  port: <%= EnvValue.string('DB_PORT') %>
+  port: <%= EnvValue.integer('DB_PORT') %>
   username: <%= EnvValue.quoted_string('POSTGRES_USER') %>
   password: <%= EnvValue.quoted_string('POSTGRES_PASSWORD') %>
   connect_timeout: <%= EnvValue.integer('DB_CONNECT_TIMEOUT', default: 15) %>

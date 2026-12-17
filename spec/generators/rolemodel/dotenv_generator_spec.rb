@@ -118,7 +118,7 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
             adapter: postgresql
             encoding: unicode
         YML
-        expect(content).to include("  port: <%= EnvValue.string('DB_PORT') %>\n")
+        expect(content).to include("  port: <%= EnvValue.integer('DB_PORT') %>\n")
         expect(content).to include("  database: example_rails_current_test\n")
       end
       expect(render_database_yml({}, 'production')['database']).to eq 'example_rails_current_production'
