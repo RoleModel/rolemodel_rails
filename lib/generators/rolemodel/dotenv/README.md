@@ -120,12 +120,13 @@ Rails.configuration.x.sendgrid.api_key
 | Method | Returns | When unset, with no default | When the value is not valid |
 |---|---|---|---|
 | `string` | the text | `nil` | — |
-| `string!` | the text | raises | raises when blank |
 | `quoted_string` | the text in double quotes, for ERB in a YAML file such as `config/database.yml`. YAML then reads `01234` or `abc #def` as typed. | `nil` | — |
 | `array` | the comma-separated items, trimmed | `[]` | — |
 | `boolean` | `true` for `true`, `t`, `1`, `yes`, `y`, `on`, `enabled`. `false` for `false`, `f`, `0`, `no`, `n`, `off`, `disabled`. Case does not matter. | `false` | raises on any other text, naming the key |
 | `url` | the URL | `nil` | raises when it has no scheme or host |
 | `integer` | the whole number | `nil` | raises on anything but a whole number, naming the key |
+
+Use a bang method, such as `string!`, `integer!` or `url!`, for a key that must be set. Each method above has one, and it takes no default. If the key is unset or blank, it raises. Otherwise it reads the value as the method without the bang does. `array!` also raises when the value has no items.
 
 Read settings in `config/application.rb`, so a raise stops the app when it starts. Then you see a bad value at once.
 

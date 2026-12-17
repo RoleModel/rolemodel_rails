@@ -8,6 +8,7 @@
 #   EnvValue.string('API_CLIENT_ID', local: 'dev-client-id')
 #   EnvValue.quoted_string('POSTGRES_PASSWORD') # for ERB in a YAML file
 #   EnvValue.string!('FROM') # raises KeyError when unset, ArgumentError when blank
+#   EnvValue.integer!('WEB_CONCURRENCY') # each reader has a bang version that requires the key
 #   EnvValue.url('DEFAULT_URL') # raises ArgumentError without a scheme and host
 #   EnvValue.string('ENCRYPTION_KEY', default: 'dev-key', production: nil)
 #   EnvValue.array('REPORT_EMAILS', default: %w[someone@example.com])
@@ -30,35 +31,60 @@ module EnvValue
     string(key, **defaults, &)&.to_json
   end
 
-  def string!(key)
-    ENV.fetch(key).presence || raise(ArgumentError, "#{key} is blank")
-  end
-
   def url(key, **defaults, &)
     value = string(key, **defaults, &)
-    return value if value.nil? || URI.parse(value).then { it.scheme && it.host }
-
-    raise ArgumentError, "#{key} must be a full URL, like https://example.com, not #{value.inspect}"
+    value && parse_url(key, value)
   end
 
   def array(key, **defaults, &)
     value = read(key)
-    value ? value.split(',').map(&:strip).compact_blank : fallback(defaults, &) || []
+    value ? split(value) : fallback(defaults, &) || []
   end
 
   def boolean(key, **defaults, &)
-    value = read(key)&.downcase
-    return fallback(defaults, &) || false unless value
-    return true if TRUE_WORDS.include?(value)
-    return false if FALSE_WORDS.include?(value)
-
-    raise ArgumentError, "#{key} must be one of #{(TRUE_WORDS + FALSE_WORDS).join(', ')}, not #{value.inspect}"
+    value = read(key)
+    value ? parse_boolean(key, value) : fallback(defaults, &) || false
   end
 
   def integer(key, **defaults, &)
     value = read(key)
-    return fallback(defaults, &) unless value
+    value ? parse_integer(key, value) : fallback(defaults, &)
+  end
 
+  # Each bang method reads a key that must be set. It raises KeyError when the key is
+  # missing and ArgumentError when the value is blank, then reads the value as the
+  # method without the bang does.
+  def string!(key)
+    ENV.fetch(key).presence || raise(ArgumentError, "#{key} is blank")
+  end
+
+  def quoted_string!(key) = string!(key).to_json
+  def url!(key) = parse_url(key, string!(key))
+  def boolean!(key) = parse_boolean(key, string!(key))
+  def integer!(key) = parse_integer(key, string!(key))
+
+  def array!(key)
+    split(string!(key)).presence || raise(ArgumentError, "#{key} has no items")
+  end
+
+  def parse_url(key, value)
+    return value if URI.parse(value).then { it.scheme && it.host }
+
+    raise ArgumentError, "#{key} must be a full URL, like https://example.com, not #{value.inspect}"
+  end
+
+  def split(value)
+    value.split(',').map(&:strip).compact_blank
+  end
+
+  def parse_boolean(key, value)
+    return true if TRUE_WORDS.include?(value.downcase)
+    return false if FALSE_WORDS.include?(value.downcase)
+
+    raise ArgumentError, "#{key} must be one of #{(TRUE_WORDS + FALSE_WORDS).join(', ')}, not #{value.downcase.inspect}"
+  end
+
+  def parse_integer(key, value)
     Integer(value.strip, 10, exception: false) ||
       raise(ArgumentError, "#{key} must be a whole number, not #{value.inspect}")
   end
@@ -78,5 +104,5 @@ module EnvValue
     else defaults[:default]
     end
   end
-  private_class_method :read, :fallback
+  private_class_method :read, :fallback, :parse_url, :split, :parse_boolean, :parse_integer
 end

@@ -118,7 +118,7 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
             adapter: postgresql
             encoding: unicode
         YML
-        expect(content).to include("  port: <%= EnvValue.string('DB_PORT') %>\n")
+        expect(content).to include("  port: <%= EnvValue.integer('DB_PORT') %>\n")
         expect(content).to include("  database: example_rails_current_test\n")
       end
       expect(render_database_yml({}, 'production')['database']).to eq 'example_rails_current_production'
@@ -133,6 +133,8 @@ RSpec.describe Rolemodel::DotenvGenerator, type: :generator, env_value: false do
       expect(defaults['connect_timeout']).to eq 15
       expect(defaults['variables']).to eq('statement_timeout' => '15s', 'lock_timeout' => '10s')
 
+      # YAML reads an unquoted 05432 as octal 2842.
+      expect(render_database_yml('DB_PORT' => '05432')['port']).to eq 5432
       expect(render_database_yml('POSTGRES_USER' => 'postgres')['host']).to eq 'localhost'
       expect(render_database_yml('DB_HOST' => 'db.example.com', 'POSTGRES_USER' => 'postgres')['host'])
         .to eq 'db.example.com'
