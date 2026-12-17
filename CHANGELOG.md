@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2.11.0] Dec 17, 2026
+
+- Read DB_PORT as an integer and add bang EnvValue readers (#238)
+
 ## [v2.10.0] Dec 17, 2026
 
 - Read database settings from ENV and warn about .env_overrides.rb (#228)
@@ -137,6 +141,7 @@ The first release on RubyGems.
   `slim-rails`, under a single `Rolemodel` namespace in place of `RolemodelRails`.
 - A Rails engine lets the host app discover the generators lazily instead of loading them at boot.
 
+[v2.11.0]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.11.0
 [v2.10.0]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.10.0
 [v2.9.1]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.9.1
 [v2.9.0]: https://github.com/RoleModel/rolemodel_rails/releases/tag/v2.9.0
