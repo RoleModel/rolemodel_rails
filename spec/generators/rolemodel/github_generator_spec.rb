@@ -26,6 +26,24 @@ RSpec.describe Rolemodel::GithubGenerator, type: :generator do
     end
   end
 
+  describe 'provided the --primary-branch option' do
+    let(:command_options) { ['--primary-branch', 'master'] }
+
+    it 'rebuilds staging from that branch' do
+      assert_file '.github/workflows/maintain-staging.yml' do |content|
+        expect(content).to include('primary-branch: master')
+      end
+    end
+  end
+
+  it 'creates the staging branch workflow' do
+    assert_file '.github/workflows/maintain-staging.yml' do |content|
+      expect(content).to include('uses: RoleModel/actions/.github/workflows/maintain-staging.yml@v5')
+      expect(content).to include('primary-branch: main')
+      expect(content).to include('deploy-key: ${{ secrets.AUTOMATED_COMMITS_KEY }}')
+    end
+  end
+
   it 'creates github pull request template' do
     assert_file '.github/pull_request_template.md' do |content|
       expect(content).not_to include('Update version number in `lib/rolemodel/version.rb`')

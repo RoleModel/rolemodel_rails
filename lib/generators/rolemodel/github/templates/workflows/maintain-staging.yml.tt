@@ -1,0 +1,21 @@
+name: Maintain Staging Branch
+
+# Rebuilds the staging branch from <%= @primary_branch %> plus every open pull request
+# labeled "Staging". A pull request that won't merge loses the label and gets a
+# comment listing the conflicts.
+
+on:
+  pull_request:
+    types: [labeled, unlabeled, closed, synchronize]
+
+jobs:
+  staging:
+    uses: RoleModel/actions/.github/workflows/maintain-staging.yml@v<%= @rm_actions_version %>
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    with:
+      primary-branch: <%= @primary_branch %>
+    secrets:
+      deploy-key: ${{ secrets.AUTOMATED_COMMITS_KEY }}
