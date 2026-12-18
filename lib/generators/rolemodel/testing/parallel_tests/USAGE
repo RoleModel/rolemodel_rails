@@ -2,11 +2,10 @@ Description:
     generates configuration for running RSpec tests in parallel
 
 Example:
-    rails generate rolemodel:testing:parallel_rspec
+    rails generate rolemodel:testing:parallel_tests
 
     This will add:
         parallel_tests to your Gemfile
-        turbo_tests to your Gemfile for a nicer testing experience
         rspec_junit_formatter for test reporting
         .rspec_parallel file for RSpec configuration
         database.yml configuration for parallel testing
