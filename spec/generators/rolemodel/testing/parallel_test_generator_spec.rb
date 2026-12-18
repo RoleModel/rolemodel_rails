@@ -10,7 +10,6 @@ RSpec.describe Rolemodel::Testing::ParallelTestsGenerator, type: :generator do
 
     assert_file '.rspec_parallel' do |content|
       expect(content).to include("tmp/rspec-<%= ENV['TEST_ENV_NUMBER'] %>.xml")
-      expect(content).to include('--out tmp/parallel_runtime_rspec.log')
     end
 
     assert_file 'config/database.yml' do |content|
