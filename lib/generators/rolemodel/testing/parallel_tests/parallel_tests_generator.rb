@@ -14,7 +14,7 @@ module Rolemodel
       end
 
       def add_rspec_parallel_file
-        copy_file '.rspec_parallel', '.rspec_parallel'
+        copy_file '.rspec_parallel'
       end
 
       def configure_database_for_parallel_testing
