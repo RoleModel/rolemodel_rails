@@ -9,7 +9,8 @@ AllCops:
     - bin/**/*
     - db/**/*
     - vendor/**/*
-    - config/**/*
+    - config/*.rb
+    - config/environments/**/*
     - node_modules/**/*
     - tmp/**/*
   NewCops: enable
@@ -78,6 +79,11 @@ Style/TrailingCommaInArrayLiteral:
 
 Style/TrailingCommaInHashLiteral:
   EnforcedStyleForMultiline: consistent_comma
+
+Rails/EnvironmentVariableAccess:
+  Enabled: true
+  Exclude:
+    - lib/env_value.rb
 
 # Parent and child setters keep inverted index/new/create conditions,
 # even when the controller doesn't define all three.
