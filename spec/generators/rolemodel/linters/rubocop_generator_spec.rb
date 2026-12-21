@@ -13,9 +13,11 @@ RSpec.describe Rolemodel::Linters::RubocopGenerator, type: :generator do
     Dir.chdir(destination_root) do
       File.write('app/models/agent.rb', "EnvValue.string('MODEL')\nENV['MODEL']\n")
       File.write('config/initializers/provider.rb', "ENV.fetch('PROVIDER')\n")
+      FileUtils.mkdir_p('spec/lib')
+      File.write('spec/lib/provider_spec.rb', "ENV['PROVIDER'] = 'test'\n")
       output, errors, status = Open3.capture3(
         'bundle', 'exec', 'rubocop', '--format', 'json',
-        'app/models', 'config/initializers', 'lib/env_value.rb', 'config/application.rb', '--force-exclusion'
+        'app/models', 'config/initializers', 'spec/lib', 'lib/env_value.rb', 'config/application.rb', '--force-exclusion'
       )
       expect(status.exitstatus).to eq(1), errors
       offenses = JSON.parse(output).fetch('files').flat_map do |file|

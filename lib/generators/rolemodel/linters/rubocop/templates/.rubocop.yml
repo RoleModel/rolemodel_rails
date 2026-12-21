@@ -82,6 +82,10 @@ Style/TrailingCommaInHashLiteral:
 
 Rails/EnvironmentVariableAccess:
   Enabled: true
+  Include:
+    - app/**/*.rb
+    - config/initializers/**/*.rb
+    - lib/**/*.rb
   Exclude:
     - lib/env_value.rb
 
