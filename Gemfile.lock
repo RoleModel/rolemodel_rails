@@ -135,7 +135,7 @@ GEM
       net-protocol
     net-pop (0.1.2)
       net-protocol
-    net-protocol (0.2.2)
+    net-protocol (0.4.0)
       timeout
     net-smtp (0.5.1)
       net-protocol
@@ -317,4 +317,4 @@ DEPENDENCIES
   turbo_form
 
 BUNDLED WITH
-  4.0.23
+  4.1.4
