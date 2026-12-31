@@ -6,6 +6,7 @@ Run `bin/rails generate rolemodel:linters:rubocop` to install RuboCop and write 
 
 A custom cop that ensures form validation error responses use the correct status of `422 Unprocessable Entity`.
 A custom cop that ensures the :chrome tag does not exist in specs.
+A custom cop that keeps controllers from calling the `layout` class method, which breaks Turbo Frame requests. See the [modals generator](../../turbo/modals/README.md#important-notes) for what to do instead.
 
 ## When RuboCop flags an environment variable
 

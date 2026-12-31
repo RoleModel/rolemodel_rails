@@ -1,6 +1,7 @@
 require:
   - ./.rubocop/cops/form_error_response.rb
   - ./.rubocop/cops/no_chrome_tag.rb
+  - ./.rubocop/cops/no_layout_class_method.rb
 plugins:
   - rubocop-rails
 
@@ -96,3 +97,8 @@ Rails/LexicallyScopedActionFilter:
 
 Cops/NoChromeTag:
   AutoCorrect: contextual
+
+# Mailers have no Turbo Frames, so they can still name their layout.
+Cops/NoLayoutClassMethod:
+  Include:
+    - app/controllers/**/*.rb
