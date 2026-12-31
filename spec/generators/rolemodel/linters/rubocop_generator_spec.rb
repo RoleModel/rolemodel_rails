@@ -7,6 +7,15 @@ RSpec.describe Rolemodel::Linters::RubocopGenerator, type: :generator do
     assert_file '.rubocop.yml'
     assert_file '.rubocop/cops/form_error_response.rb'
     assert_file '.rubocop/cops/no_chrome_tag.rb'
+    assert_file '.rubocop/cops/no_layout_class_method.rb'
+  end
+
+  it 'flags the layout class method in controllers, but not in mailers' do
+    Dir.chdir(destination_root) do
+      File.write('app/controllers/widgets_controller.rb', "class WidgetsController < ApplicationController\n  layout 'wizard'\nend\n")
+      output, = Open3.capture3('bundle', 'exec', 'rubocop', '--only', 'Cops/NoLayoutClassMethod', '--format', 'emacs', 'app')
+      expect(output.lines).to contain_exactly(a_string_including('app/controllers/widgets_controller.rb:2:3'))
+    end
   end
 
   it 'flags direct ENV access in application code and initializers while allowing EnvValue' do
